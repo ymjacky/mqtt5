@@ -56,7 +56,7 @@ Deno.test({ name: '@packet IDs exhausted', only: false }, async (context) => {
 
         // SUBACK ends the first SUBSCRIBE and frees its packet ID, which the next SUBSCRIBE gets.
         await connection.send(MqttPackets.packetToBytes({ type: 'suback', packetId: 1, reasonCodes: [0] }, Mqtt.ProtocolVersion.MqttV5));
-        assertEquals(await subscribing[0], { reasons: [0], reason: undefined });
+        assertEquals(await subscribing[0], { reasonCodes: [0], reasonString: undefined });
         subscribing.push(client.subscribe('topicB').catch((err) => err));
 
         // Nothing was sent for the calls that rejected: after the SUBSCRIBE packets come only the QoS 0 PUBLISH and the

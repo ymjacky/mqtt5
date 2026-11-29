@@ -45,7 +45,7 @@ Deno.test({ name: '@subscribe ws', only: false }, async (context) => {
           );
         });
         const result = await client.subscribe('topicA', { qos: Mqtt.QoS.AtMostOnce });
-        assertEquals(result.reasons[0], Mqtt.ReasonCode.GrantedQoS0);
+        assertEquals(result.reasonCodes[0], Mqtt.ReasonCode.GrantedQoS0);
       } catch (err) {
         fail(`error occured: ${err}`);
       } finally {
@@ -92,7 +92,7 @@ Deno.test({ name: '@subscribe ws', only: false }, async (context) => {
           );
         });
         const result = await client.subscribe('topicA', { qos: Mqtt.QoS.AtLeastOnce });
-        assertEquals(result.reasons[0], Mqtt.ReasonCode.GrantedQoS1);
+        assertEquals(result.reasonCodes[0], Mqtt.ReasonCode.GrantedQoS1);
       } catch (err) {
         fail(`error occured: ${err}`);
       } finally {
@@ -139,7 +139,7 @@ Deno.test({ name: '@subscribe ws', only: false }, async (context) => {
           );
         });
         const result = await client.subscribe('topicA', { qos: Mqtt.QoS.ExactlyOnce });
-        assertEquals(result.reasons[0], Mqtt.ReasonCode.GrantedQoS2);
+        assertEquals(result.reasonCodes[0], Mqtt.ReasonCode.GrantedQoS2);
       } catch (err) {
         fail(`error occured: ${err}`);
       } finally {
@@ -187,7 +187,7 @@ Deno.test({ name: '@subscribe ws', only: false }, async (context) => {
           );
         });
         const result = await client.subscribe('topicA', { qos: Mqtt.QoS.AtMostOnce });
-        assertEquals(result.reasons[0], Mqtt.ReasonCode.GrantedQoS0);
+        assertEquals(result.reasonCodes[0], Mqtt.ReasonCode.GrantedQoS0);
       } catch (err) {
         fail(`error occured: ${err}`);
       } finally {
@@ -235,7 +235,7 @@ Deno.test({ name: '@subscribe ws', only: false }, async (context) => {
           );
         });
         const result = await client.subscribe('topicA', { qos: Mqtt.QoS.AtLeastOnce });
-        assertEquals(result.reasons[0], Mqtt.ReasonCode.GrantedQoS1);
+        assertEquals(result.reasonCodes[0], Mqtt.ReasonCode.GrantedQoS1);
       } catch (err) {
         fail(`error occured: ${err}`);
       } finally {
@@ -283,7 +283,7 @@ Deno.test({ name: '@subscribe ws', only: false }, async (context) => {
           );
         });
         const result = await client.subscribe('topicA', { qos: Mqtt.QoS.ExactlyOnce });
-        assertEquals(result.reasons[0], Mqtt.ReasonCode.GrantedQoS2);
+        assertEquals(result.reasonCodes[0], Mqtt.ReasonCode.GrantedQoS2);
       } catch (err) {
         fail(`error occured: ${err}`);
       } finally {
@@ -348,10 +348,10 @@ Deno.test({ name: '@subscribe ws', only: false }, async (context) => {
           ],
         );
 
-        assertEquals(result.reasons[0], Mqtt.ReasonCode.GrantedQoS0);
-        assertEquals(result.reasons[1], Mqtt.ReasonCode.GrantedQoS1);
-        assertEquals(result.reasons[2], Mqtt.ReasonCode.GrantedQoS2);
-        assertEquals(result.reasons[3], Mqtt.ReasonCode.UnspecifiedError);
+        assertEquals(result.reasonCodes[0], Mqtt.ReasonCode.GrantedQoS0);
+        assertEquals(result.reasonCodes[1], Mqtt.ReasonCode.GrantedQoS1);
+        assertEquals(result.reasonCodes[2], Mqtt.ReasonCode.GrantedQoS2);
+        assertEquals(result.reasonCodes[3], Mqtt.ReasonCode.UnspecifiedError);
       } catch (err) {
         fail(`error occured: ${err}`);
       } finally {
@@ -422,10 +422,10 @@ Deno.test({ name: '@subscribe ws', only: false }, async (context) => {
           ],
         );
 
-        assertEquals(result.reasons[0], Mqtt.V3_1_1_SubscribeReturnCode.SuccessMaximumQoS0);
-        assertEquals(result.reasons[1], Mqtt.V3_1_1_SubscribeReturnCode.SuccessMaximumQoS1);
-        assertEquals(result.reasons[2], Mqtt.V3_1_1_SubscribeReturnCode.SuccessMaximumQoS2);
-        assertEquals(result.reasons[3], Mqtt.V3_1_1_SubscribeReturnCode.Failure);
+        assertEquals(result.reasonCodes[0], Mqtt.V3_1_1_SubscribeReturnCode.SuccessMaximumQoS0);
+        assertEquals(result.reasonCodes[1], Mqtt.V3_1_1_SubscribeReturnCode.SuccessMaximumQoS1);
+        assertEquals(result.reasonCodes[2], Mqtt.V3_1_1_SubscribeReturnCode.SuccessMaximumQoS2);
+        assertEquals(result.reasonCodes[3], Mqtt.V3_1_1_SubscribeReturnCode.Failure);
       } catch (err) {
         fail(`error occured: ${err}`);
       } finally {
@@ -478,7 +478,7 @@ Deno.test({ name: '@subscribe ws', only: false }, async (context) => {
           { topicFilter: 'topicA', qos: Mqtt.QoS.AtMostOnce, retainHandling: Mqtt.RetainHandling.DoNotSend, retainAsPublished: true, noLocal: true },
         );
 
-        assertEquals(result.reasons[0], Mqtt.ReasonCode.GrantedQoS0);
+        assertEquals(result.reasonCodes[0], Mqtt.ReasonCode.GrantedQoS0);
       } catch (err) {
         fail(`error occured: ${err}`);
       } finally {
@@ -559,7 +559,7 @@ Deno.test({ name: '@subscribe ws', only: false }, async (context) => {
           ],
         );
 
-        assertEquals(result.reasons[0], Mqtt.ReasonCode.GrantedQoS0);
+        assertEquals(result.reasonCodes[0], Mqtt.ReasonCode.GrantedQoS0);
       } catch (err) {
         fail(`error occured: ${err}`);
       } finally {
@@ -625,7 +625,7 @@ Deno.test({ name: '@subscribe ws', only: false }, async (context) => {
           );
         });
         const result = await client.subscribe('topicA', { qos: Mqtt.QoS.AtMostOnce, properties });
-        assertEquals(result.reasons[0], Mqtt.ReasonCode.GrantedQoS0);
+        assertEquals(result.reasonCodes[0], Mqtt.ReasonCode.GrantedQoS0);
       } catch (err) {
         fail(`error occured: ${err}`);
       } finally {
@@ -711,7 +711,7 @@ Deno.test({ name: '@subscribe ws', only: false }, async (context) => {
           { qos: Mqtt.QoS.AtLeastOnce, properties },
         );
 
-        assertEquals(result.reasons[0], Mqtt.ReasonCode.GrantedQoS0);
+        assertEquals(result.reasonCodes[0], Mqtt.ReasonCode.GrantedQoS0);
       } catch (err) {
         fail(`error occured: ${err}`);
       } finally {

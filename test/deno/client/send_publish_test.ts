@@ -351,7 +351,7 @@ Deno.test({ name: '@publish_qos1', only: false }, async (context) => {
             qos: Mqtt.QoS.AtLeastOnce,
           },
         );
-        assertEquals(result.result, 0); // 0 success
+        assertEquals(result.reasonCode, 0); // 0 success
 
         assertEquals(await client.publishInflightCount(), 0);
 
@@ -413,8 +413,8 @@ Deno.test({ name: '@publish_qos1', only: false }, async (context) => {
           new TextEncoder().encode('payloadA'),
           { qos: Mqtt.QoS.AtLeastOnce },
         );
-        assertEquals(result.result, Mqtt.ReasonCode.Success);
-        assertEquals(result.reason, undefined);
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.Success);
+        assertEquals(result.reasonString, undefined);
 
         assertEquals(await client.publishInflightCount(), 0);
         await promise;
@@ -481,14 +481,45 @@ Deno.test({ name: '@publish_qos1', only: false }, async (context) => {
           new TextEncoder().encode('payloadA'),
           { qos: Mqtt.QoS.AtLeastOnce },
         );
-        assertEquals(result.result, Mqtt.ReasonCode.QuotaExceeded);
-        assertEquals(result.reason, 'Quota exceeded');
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.QuotaExceeded);
+        assertEquals(result.reasonString, 'Quota exceeded');
 
         assertEquals(await client.publishInflightCount(), 0);
 
         await promise;
       } catch (err) {
         fail(`error occured: ${err}`);
+      } finally {
+        await broker.destroy();
+      }
+    },
+  );
+
+  await context.step(
+    'publish v5.0 success with a reason string',
+    async () => {
+      const broker = new TestBroker();
+
+      try {
+        broker.listen();
+
+        const client = new MqttClient({ clientId: 'cid', logger: logger, clean: true });
+
+        broker.on('connect', (event) => {
+          const packet = event.detail;
+          broker.sendConnack(packet.clientId, false, packet.protocolVersion);
+        });
+
+        await client.connect();
+
+        // MQTT 5.0 allows a Reason String with Reason Code 0x00.
+        broker.on('publish', (event) => {
+          broker.sendPuback('cid', packetIdOf(event.detail), Mqtt.ProtocolVersion.MqttV5, Mqtt.ReasonCode.Success, { reasonString: 'stored' });
+        });
+        const result = await client.publish('topicA', 'payloadA', { qos: Mqtt.QoS.AtLeastOnce });
+        assertEquals(result, { reasonCode: Mqtt.ReasonCode.Success, reasonString: 'stored' });
+
+        assertEquals(await client.publishInflightCount(), 0);
       } finally {
         await broker.destroy();
       }
@@ -574,8 +605,8 @@ Deno.test({ name: '@publish_qos1', only: false }, async (context) => {
           new TextEncoder().encode('payloadA'),
           { qos: Mqtt.QoS.AtLeastOnce, properties },
         );
-        assertEquals(result.result, Mqtt.ReasonCode.Success);
-        assertEquals(result.reason, undefined);
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.Success);
+        assertEquals(result.reasonString, undefined);
 
         assertEquals(await client.publishInflightCount(), 0);
 
@@ -655,7 +686,7 @@ Deno.test({ name: '@publish_qos2', only: false }, async (context) => {
             qos: Mqtt.QoS.ExactlyOnce,
           },
         );
-        assertEquals(result.result, 0); // 0 success
+        assertEquals(result.reasonCode, 0); // 0 success
 
         assertEquals(await client.publishInflightCount(), 0);
 
@@ -730,8 +761,8 @@ Deno.test({ name: '@publish_qos2', only: false }, async (context) => {
           new TextEncoder().encode('payloadA'),
           { qos: Mqtt.QoS.ExactlyOnce },
         );
-        assertEquals(result.result, Mqtt.ReasonCode.Success);
-        assertEquals(result.reason, undefined);
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.Success);
+        assertEquals(result.reasonString, undefined);
 
         assertEquals(await client.publishInflightCount(), 0);
 
@@ -800,8 +831,8 @@ Deno.test({ name: '@publish_qos2', only: false }, async (context) => {
           new TextEncoder().encode('payloadA'),
           { qos: Mqtt.QoS.ExactlyOnce },
         );
-        assertEquals(result.result, Mqtt.ReasonCode.QuotaExceeded);
-        assertEquals(result.reason, 'Quota exceeded');
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.QuotaExceeded);
+        assertEquals(result.reasonString, 'Quota exceeded');
 
         assertEquals(await client.publishInflightCount(), 0);
 
@@ -905,8 +936,8 @@ Deno.test({ name: '@publish_qos2', only: false }, async (context) => {
           new TextEncoder().encode('payloadA'),
           { qos: Mqtt.QoS.ExactlyOnce, properties },
         );
-        assertEquals(result.result, Mqtt.ReasonCode.Success);
-        assertEquals(result.reason, undefined);
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.Success);
+        assertEquals(result.reasonString, undefined);
 
         assertEquals(await client.publishInflightCount(), 0);
 
@@ -979,14 +1010,48 @@ Deno.test({ name: '@publish_qos2', only: false }, async (context) => {
           new TextEncoder().encode('payloadA'),
           { qos: Mqtt.QoS.ExactlyOnce },
         );
-        assertEquals(result.result, Mqtt.ReasonCode.PacketIdentifierNotFound);
-        assertEquals(result.reason, 'Packet identifier not found');
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.PacketIdentifierNotFound);
+        assertEquals(result.reasonString, 'Packet identifier not found');
 
         assertEquals(await client.publishInflightCount(), 0);
 
         await promise;
       } catch (err) {
         fail(`error occured: ${err}`);
+      } finally {
+        await broker.destroy();
+      }
+    },
+  );
+
+  await context.step(
+    'publish v5.0 pubcomp success with a reason string',
+    async () => {
+      const broker = new TestBroker();
+
+      try {
+        broker.listen();
+
+        const client = new MqttClient({ clientId: 'cid', logger: logger, clean: true });
+
+        broker.on('connect', (event) => {
+          const packet = event.detail;
+          broker.sendConnack(packet.clientId, false, packet.protocolVersion);
+        });
+
+        await client.connect();
+
+        // MQTT 5.0 allows a Reason String with Reason Code 0x00.
+        broker.on('publish', (event) => {
+          broker.sendPubrec('cid', packetIdOf(event.detail), Mqtt.ProtocolVersion.MqttV5);
+        });
+        broker.on('pubrel', (event) => {
+          broker.sendPubcomp('cid', event.detail.packetId, Mqtt.ProtocolVersion.MqttV5, Mqtt.ReasonCode.Success, { reasonString: 'completed' });
+        });
+        const result = await client.publish('topicA', 'payloadA', { qos: Mqtt.QoS.ExactlyOnce });
+        assertEquals(result, { reasonCode: Mqtt.ReasonCode.Success, reasonString: 'completed' });
+
+        assertEquals(await client.publishInflightCount(), 0);
       } finally {
         await broker.destroy();
       }

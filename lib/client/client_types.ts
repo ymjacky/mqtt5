@@ -256,26 +256,26 @@ export type PublishResult = {
    * Reason code. `Mqtt.ReasonCode.Success` (0) on success, or the reason code of PUBACK / PUBREC / PUBCOMP
    * when the broker reports a failure.
    */
-  result: number;
-  /** MQTT 5.0: the Reason String property sent by the broker, if any. */
-  reason?: string;
+  reasonCode: number;
+  /** MQTT 5.0: the Reason String property of PUBACK / PUBREC / PUBCOMP, if the broker sent one. Not set for QoS 0. */
+  reasonString?: string;
 };
 
 /** Result of {@link MqttClient.subscribe} / {@link WebSocketMqttClient.subscribe}. */
-export type SubscribeResults = {
+export type SubscribeResult = {
   /**
    * Reason codes (MQTT 5.0) or return codes (MQTT 3.1.1) of SUBACK, one per subscription in the order they were requested.
    * A value of 0, 1 or 2 is the granted QoS; 128 (0x80) or more is a failure.
    */
-  reasons: number[];
-  /** MQTT 5.0: the Reason String property sent by the broker, if any. */
-  reason?: string;
+  reasonCodes: number[];
+  /** MQTT 5.0: the Reason String property of SUBACK, if the broker sent one. */
+  reasonString?: string;
 };
 
 /** Result of {@link MqttClient.unsubscribe} / {@link WebSocketMqttClient.unsubscribe}. */
-export type UnsubscribeResults = {
+export type UnsubscribeResult = {
   /** MQTT 5.0: reason codes of UNSUBACK, one per topic filter in the order they were requested. Not set for MQTT 3.1.1. */
   reasonCodes?: number[];
-  /** MQTT 5.0: the Reason String property sent by the broker, if any. */
-  reason?: string;
+  /** MQTT 5.0: the Reason String property of UNSUBACK, if the broker sent one. */
+  reasonString?: string;
 };

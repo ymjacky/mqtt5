@@ -69,7 +69,7 @@
  *     userProperties: [{ key: 'room', val: '1' }],
  *   },
  * });
- * console.log(result.result === Mqtt.ReasonCode.Success);
+ * console.log(result.reasonCode === Mqtt.ReasonCode.Success);
  *
  * await client.disconnect();
  * ```
@@ -94,15 +94,15 @@
  * // Shared subscription: the messages are distributed among the clients of the group.
  * await client.subscribe('$share/group1/topicC', { qos: Mqtt.QoS.AtLeastOnce });
  *
- * // MQTT 5.0 subscription options. `reasons` has one entry per topic filter (0x80 or more is a failure).
- * const { reasons } = await client.subscribe({
+ * // MQTT 5.0 subscription options. `reasonCodes` has one entry per topic filter (0x80 or more is a failure).
+ * const { reasonCodes } = await client.subscribe({
  *   topicFilter: 'topicD',
  *   qos: Mqtt.QoS.AtLeastOnce,
  *   noLocal: true,
  *   retainAsPublished: true,
  *   retainHandling: Mqtt.RetainHandling.DoNotSend,
  * });
- * console.log(reasons);
+ * console.log(reasonCodes);
  *
  * await client.unsubscribe(['topicB', 'logs/#']);
  * ```
@@ -195,8 +195,8 @@
  *
  *   const result = await client.publish('sensors/room1/temperature', '23.5', { qos: Mqtt.QoS.AtLeastOnce });
  *   // A reason code of 0x80 (128) or more is a failure.
- *   if (result.result >= 0x80) {
- *     console.error(`the broker refused the message: ${result.result}`);
+ *   if (result.reasonCode >= 0x80) {
+ *     console.error(`the broker refused the message: ${result.reasonCode}`);
  *   }
  * } catch (err) {
  *   // A call rejects when the client cannot carry it out.

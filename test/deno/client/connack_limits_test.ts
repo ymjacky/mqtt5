@@ -113,7 +113,7 @@ Deno.test({ name: '@CONNACK Receive Maximum', only: false }, async (context) => 
       b.puback('D');
       b.puback('E');
       for (const result of await Promise.all(publishing)) {
-        assertEquals(result.result, Mqtt.ReasonCode.Success);
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.Success);
       }
       await client.disconnect();
     } finally {
@@ -164,18 +164,18 @@ Deno.test({ name: '@CONNACK Receive Maximum', only: false }, async (context) => 
 
       b.broker.sendPubcomp('cid', b.packetId('A'), v5);
       await waitFor(() => b.received.length === 3, 'B after the PUBCOMP of A');
-      assertEquals((await publishingA).result, Mqtt.ReasonCode.Success);
+      assertEquals((await publishingA).reasonCode, Mqtt.ReasonCode.Success);
 
       // A PUBREC with an error Reason Code ends the flow.
       b.broker.sendPubrec('cid', b.packetId('B'), v5, Mqtt.ReasonCode.UnspecifiedError);
-      assertEquals((await publishingB).result, Mqtt.ReasonCode.UnspecifiedError);
+      assertEquals((await publishingB).reasonCode, Mqtt.ReasonCode.UnspecifiedError);
       await waitFor(() => b.received.length === 4, 'C after the error PUBREC of B');
       assertEquals(b.received.slice(2), ['PUBLISH B', 'PUBLISH C']);
 
       b.broker.sendPubrec('cid', b.packetId('C'), v5);
       await waitFor(() => b.received.length === 5, 'PUBREL of C');
       b.broker.sendPubcomp('cid', b.packetId('C'), v5);
-      assertEquals((await publishingC).result, Mqtt.ReasonCode.Success);
+      assertEquals((await publishingC).reasonCode, Mqtt.ReasonCode.Success);
       await client.disconnect();
     } finally {
       await client.disconnect({ force: true });
@@ -265,7 +265,7 @@ Deno.test({ name: '@CONNACK Receive Maximum when resending after reconnecting', 
         b.puback('E');
         b.puback('F');
         for (const result of await Promise.all([...publishing, publishingF])) {
-          assertEquals(result.result, Mqtt.ReasonCode.Success);
+          assertEquals(result.reasonCode, Mqtt.ReasonCode.Success);
         }
         await client.disconnect();
       } finally {
@@ -342,11 +342,11 @@ Deno.test({ name: '@CONNACK Receive Maximum when resending after reconnecting', 
       await assertStays(b.received, [pubrelA]);
 
       b.broker.sendPubcomp('cid', b.packetId('A'), v5);
-      assertEquals((await publishingA).result, Mqtt.ReasonCode.Success);
+      assertEquals((await publishingA).reasonCode, Mqtt.ReasonCode.Success);
       await waitFor(() => b.received.length === 2, 'B after the PUBCOMP of A');
       assertEquals(b.received, [pubrelA, 'PUBLISH B dup']);
       b.puback('B');
-      assertEquals((await publishingB).result, Mqtt.ReasonCode.Success);
+      assertEquals((await publishingB).reasonCode, Mqtt.ReasonCode.Success);
       await client.disconnect();
     } finally {
       await client.disconnect({ force: true });

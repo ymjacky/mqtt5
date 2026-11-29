@@ -194,7 +194,7 @@ const result = await client.publish('topicA', 'payload', {
     userProperties: [{ key: 'userProp1', val: 'userData1' }],
   },
 });
-console.log(result.result === Mqtt.ReasonCode.Success);
+console.log(result.reasonCode === Mqtt.ReasonCode.Success);
 ```
 
 The broker tells in CONNACK what the client may send, and `publish()` respects it:
@@ -235,7 +235,7 @@ const result = await client.subscribe('topicD', {
   retainAsPublished: true,
   retainHandling: Mqtt.RetainHandling.DoNotSend,
 });
-console.log(result.reasons);
+console.log(result.reasonCodes);
 
 // MQTT 5.0 properties, sent once for all the topic filters of the call
 await client.subscribe(['sensors/+/humidity', 'sensors/+/pressure'], {
@@ -408,8 +408,8 @@ A call that fails is reported in one of two ways:
 
 - **The promise rejects** when the client cannot carry out the call: an invalid argument, the client is not connected, a timeout, or the connection is closed.
   When an argument is invalid, nothing is sent. The errors are exported as `ClientErrors`; check them with `instanceof`.
-- **The promise resolves with a reason code** when the broker refuses the request: `reasonCode` (MQTT 5.0) / `returnCode` (MQTT 3.1.1) of CONNACK, `result` of
-  `publish()`, `reasons` of `subscribe()` and `reasonCodes` of `unsubscribe()`. A reason code of 0x80 (128) or more is a failure. In MQTT 3.1.1, a CONNACK
+- **The promise resolves with a reason code** when the broker refuses the request: `reasonCode` (MQTT 5.0) / `returnCode` (MQTT 3.1.1) of CONNACK, `reasonCode` of
+  `publish()`, `reasonCodes` of `subscribe()` and of `unsubscribe()`. A reason code of 0x80 (128) or more is a failure. In MQTT 3.1.1, a CONNACK
   return code other than 0 and a SUBACK return code of 0x80 are failures.
 
 A rejected promise that is not awaited does not terminate the process, so await the calls whose failures you want to handle. This is about the promises that
@@ -482,8 +482,8 @@ await client.connect();
 try {
   const result = await client.publish('sensors/room1/temperature', '23.5', { qos: Mqtt.QoS.AtLeastOnce });
   // QoS 1 and 2: the reason code of PUBACK / PUBREC (MQTT 5.0). 0x10 (NoMatchingSubscribers) is a success.
-  if (result.result >= 0x80) {
-    console.error(`the broker refused the message: ${result.result} ${result.reason ?? ''}`);
+  if (result.reasonCode >= 0x80) {
+    console.error(`the broker refused the message: ${result.reasonCode} ${result.reasonString ?? ''}`);
   }
 } catch (err) {
   if (err instanceof ClientErrors.StateIsNotOnlineError) {
@@ -508,17 +508,17 @@ await client.connect();
 
 const topicFilters = ['sensors/+/temperature', 'logs/#'];
 try {
-  const { reasons } = await client.subscribe(topicFilters, { qos: Mqtt.QoS.AtLeastOnce });
+  const subscribed = await client.subscribe(topicFilters, { qos: Mqtt.QoS.AtLeastOnce });
   // One per topic filter: the granted QoS (0, 1 or 2; it can be lower than requested), or 0x80 or more on failure.
-  reasons.forEach((reason, i) => {
-    if (reason >= 0x80) {
-      console.error(`the broker refused ${topicFilters[i]}: ${reason}`);
+  subscribed.reasonCodes.forEach((reasonCode, i) => {
+    if (reasonCode >= 0x80) {
+      console.error(`the broker refused ${topicFilters[i]}: ${reasonCode}`);
     }
   });
 
-  const { reasonCodes } = await client.unsubscribe(topicFilters);
+  const unsubscribed = await client.unsubscribe(topicFilters);
   // MQTT 5.0 only. 0x11 (NoSubscriptionExisted) is a success.
-  reasonCodes?.forEach((reasonCode, i) => {
+  unsubscribed.reasonCodes?.forEach((reasonCode, i) => {
     if (reasonCode >= 0x80) {
       console.error(`the broker refused to unsubscribe from ${topicFilters[i]}: ${reasonCode}`);
     }

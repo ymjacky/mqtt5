@@ -148,7 +148,7 @@ Deno.test({ name: '@connection state ws: connection refused by the broker', only
 
         const connack = await settleWithin(client.connect(), 'the second connect()');
         assertEquals(connack.reasonCode, Mqtt.ReasonCode.Success);
-        assertEquals(await client.publish('topicA', 'x'), { result: 0, reason: '' });
+        assertEquals(await client.publish('topicA', 'x'), { reasonCode: 0 });
       } finally {
         await client.disconnect({ force: true });
         await broker.destroy();
@@ -222,7 +222,7 @@ Deno.test({ name: '@connection state ws: a peer that does not answer', only: fal
         await first.closed;
         await delay(100);
         assertEquals(closedCount, 1);
-        assertEquals(await client.publish('topicA', 'x'), { result: 0, reason: '' });
+        assertEquals(await client.publish('topicA', 'x'), { reasonCode: 0 });
 
         // disconnect({ force: true }) does not wait for the peer either.
         await settleWithin(client.disconnect({ force: true }), 'disconnect({ force: true })', 2000);

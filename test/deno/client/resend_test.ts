@@ -112,9 +112,9 @@ Deno.test({ name: '@resend from MemoryStore', only: false }, async (context) => 
 
             await client.connect();
 
-            assertEquals((await pubResult1).result, Mqtt.ReasonCode.Success);
-            assertEquals((await pubResult2).result, Mqtt.ReasonCode.Success);
-            assertEquals((await pubResult3).result, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult1).reasonCode, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult2).reasonCode, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult3).reasonCode, Mqtt.ReasonCode.Success);
             assertEquals(await client.publishInflightCount(), 0);
 
             await client.disconnect();
@@ -208,9 +208,9 @@ Deno.test({ name: '@resend from MemoryStore', only: false }, async (context) => 
 
             await client.connect();
 
-            assertEquals((await pubResult1).result, Mqtt.ReasonCode.Success);
-            assertEquals((await pubResult2).result, Mqtt.ReasonCode.Success);
-            assertEquals((await pubResult3).result, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult1).reasonCode, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult2).reasonCode, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult3).reasonCode, Mqtt.ReasonCode.Success);
             assertEquals(await client.publishInflightCount(), 0);
 
             await client.disconnect();
@@ -331,9 +331,9 @@ Deno.test({ name: '@resend from MemoryStore', only: false }, async (context) => 
 
             await client.connect();
 
-            assertEquals((await pubResult1).result, Mqtt.ReasonCode.Success);
-            assertEquals((await pubResult2).result, Mqtt.ReasonCode.Success);
-            assertEquals((await pubResult3).result, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult1).reasonCode, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult2).reasonCode, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult3).reasonCode, Mqtt.ReasonCode.Success);
             assertEquals(await client.publishInflightCount(), 0);
 
             await client.disconnect();
@@ -427,9 +427,9 @@ Deno.test({ name: '@resend from MemoryStore', only: false }, async (context) => 
 
             await client.connect();
 
-            assertEquals((await pubResult1).result, Mqtt.ReasonCode.Success);
-            assertEquals((await pubResult2).result, Mqtt.ReasonCode.Success);
-            assertEquals((await pubResult3).result, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult1).reasonCode, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult2).reasonCode, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult3).reasonCode, Mqtt.ReasonCode.Success);
             assertEquals(await client.publishInflightCount(), 0);
 
             await client.disconnect();
@@ -558,9 +558,9 @@ Deno.test({ name: '@resend from MemoryStore', only: false }, async (context) => 
 
             await client.connect();
 
-            assertEquals((await pubResult1).result, Mqtt.ReasonCode.Success);
-            assertEquals((await pubResult2).result, Mqtt.ReasonCode.Success);
-            assertEquals((await pubResult3).result, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult1).reasonCode, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult2).reasonCode, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult3).reasonCode, Mqtt.ReasonCode.Success);
             assertEquals(await client.publishInflightCount(), 0);
 
             await client.disconnect();
@@ -660,9 +660,9 @@ Deno.test({ name: '@resend from MemoryStore', only: false }, async (context) => 
 
             await client.connect();
 
-            assertEquals((await pubResult1).result, Mqtt.ReasonCode.Success);
-            assertEquals((await pubResult2).result, Mqtt.ReasonCode.Success);
-            assertEquals((await pubResult3).result, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult1).reasonCode, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult2).reasonCode, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult3).reasonCode, Mqtt.ReasonCode.Success);
             assertEquals(await client.publishInflightCount(), 0);
 
             await client.disconnect();
@@ -825,9 +825,9 @@ Deno.test({ name: '@resend from MemoryStore', only: false }, async (context) => 
 
             await client.connect();
 
-            assertEquals((await pubResult1).result, Mqtt.ReasonCode.Success);
-            assertEquals((await pubResult2).result, Mqtt.ReasonCode.Success);
-            assertEquals((await pubResult3).result, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult1).reasonCode, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult2).reasonCode, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult3).reasonCode, Mqtt.ReasonCode.Success);
             assertEquals(await client.publishInflightCount(), 0);
 
             await client.disconnect();
@@ -907,7 +907,7 @@ Deno.test({ name: '@resend from MemoryStore', only: false }, async (context) => 
                 Mqtt.ProtocolVersion.MqttV5,
               );
 
-              assertEquals((await pubResult1).result, Mqtt.ReasonCode.Success);
+              assertEquals((await pubResult1).reasonCode, Mqtt.ReasonCode.Success);
               pubResult4 = client.publish('topicC', new TextEncoder().encode('payloadA'), { qos: Mqtt.QoS.AtLeastOnce });
             }
 
@@ -939,9 +939,9 @@ Deno.test({ name: '@resend from MemoryStore', only: false }, async (context) => 
 
             await client.connect();
 
-            assertEquals((await pubResult2).result, Mqtt.ReasonCode.Success);
-            assertEquals((await pubResult3).result, Mqtt.ReasonCode.Success);
-            assertEquals((await pubResult4).result, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult2).reasonCode, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult3).reasonCode, Mqtt.ReasonCode.Success);
+            assertEquals((await pubResult4).reasonCode, Mqtt.ReasonCode.Success);
             assertEquals(await client.publishInflightCount(), 0);
             resolve();
             await client.disconnect();
@@ -998,7 +998,7 @@ Deno.test({ name: '@resend too large', only: false }, async (context) => {
         await client.connect();
 
         await assertRejects(() => large, ClientErrors.PacketTooLargeError, 'Maximum Packet Size 64');
-        assertEquals((await small).result, Mqtt.ReasonCode.Success);
+        assertEquals((await small).reasonCode, Mqtt.ReasonCode.Success);
         assertEquals(await client.publishInflightCount(), 0);
         // Only the small PUBLISH was resent.
         assertEquals(received, [
@@ -1069,7 +1069,7 @@ Deno.test({ name: '@resend from a store with packets of a previous process', onl
         const publishing = client.publish('topicA', 'new', { qos: Mqtt.QoS.AtLeastOnce });
 
         await connecting;
-        assertEquals((await publishing).result, Mqtt.ReasonCode.Success);
+        assertEquals((await publishing).reasonCode, Mqtt.ReasonCode.Success);
         assertEquals(received, [
           { payload: 'old1', packetId: 1, dup: true },
           { payload: 'old2', packetId: 2, dup: true },
@@ -1159,7 +1159,7 @@ Deno.test({ name: '@resend: the payload and properties given to publish()', only
           sessionPresent = true;
           await client.connect();
 
-          assertEquals((await publishing).result, Mqtt.ReasonCode.Success);
+          assertEquals((await publishing).reasonCode, Mqtt.ReasonCode.Success);
           const given = {
             payload: 'payloadA',
             correlationData: 'correlationA',
@@ -1221,7 +1221,7 @@ Deno.test({ name: '@resend: the payload and properties given to publish()', only
           userProperties.push({ key: 'key3', val: 'val3' });
           properties.contentType = 'application/json';
 
-          assertEquals((await publishing).result, Mqtt.ReasonCode.Success);
+          assertEquals((await publishing).reasonCode, Mqtt.ReasonCode.Success);
           await written.promise;
           assertEquals(received, [{
             payload: 'payloadA',

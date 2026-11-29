@@ -552,7 +552,7 @@ export abstract class BaseMqttClient {
    *
    * The returned promise resolves when the flow for the QoS level completes: right after sending for QoS 0,
    * on PUBACK for QoS 1, and on PUBCOMP for QoS 2. A failure reported by the broker resolves with its reason code
-   * in {@link ClientTypes.PublishResult.result} instead of rejecting.
+   * in {@link ClientTypes.PublishResult.reasonCode} instead of rejecting.
    * A rejection of an ignored promise does not terminate the process; await the promise to handle failures.
    *
    * Messages are sent in the order publish() is called, whatever their QoS: each PUBLISH is sent after the PUBLISH
@@ -575,7 +575,7 @@ export abstract class BaseMqttClient {
    * @param payload payload. A Uint8Array is sent as it is; a string is encoded as UTF-8.
    * @param options {@link ClientTypes.PublishOptions}: QoS, retain and DUP flags, and the MQTT 5.0 PUBLISH properties
    * ({@link MqttProperties.UserPublishProperties}). QoS defaults to `Mqtt.QoS.AtMostOnce`.
-   * @returns the result of the publish flow ({@link ClientTypes.PublishResult}). Its `result` is the reason code; 0x80 (128) or more is a failure.
+   * @returns the result of the publish flow ({@link ClientTypes.PublishResult}): its `reasonCode` is 0x80 (128) or more on failure.
    * @throws {StateIsNotOnlineError} if the client is not connected.
    * @throws {InvalidTopicNameError} if `topic` or the Response Topic is not a valid Topic Name. Nothing is sent.
    * @throws {InvalidArgumentError} if a string payload contains a lone surrogate, which UTF-8 cannot encode, the QoS is not
@@ -717,7 +717,7 @@ export abstract class BaseMqttClient {
       const [sending, sendingBytes] = this.encodePublishToWrite(packet, bytes);
       await this.sendPacket(sending, sendingBytes);
       if (qos === Mqtt.QoS.AtMostOnce) {
-        deferred.resolve({ result: 0, reason: '' });
+        deferred.resolve({ reasonCode: Mqtt.ReasonCode.Success });
       }
     } finally {
       finished();
@@ -810,7 +810,7 @@ export abstract class BaseMqttClient {
    * @param topicFilters a topic filter, or several: each is a string or a {@link ClientTypes.Subscription}.
    * @param options {@link ClientTypes.SubscribeOptions}: the Subscription Options of every topic filter (QoS, and the MQTT 5.0
    * No Local, Retain As Published and Retain Handling), and the MQTT 5.0 SUBSCRIBE properties ({@link MqttProperties.SubscribeProperties}).
-   * @returns the reason codes of SUBACK ({@link ClientTypes.SubscribeResults}), one per topic filter in the order of `topicFilters`.
+   * @returns the reason codes of SUBACK ({@link ClientTypes.SubscribeResult}), one per topic filter in the order of `topicFilters`.
    * @throws {StateIsNotOnlineError} if the client is not connected.
    * @throws {InvalidTopicFilterError} if a topic filter is invalid. Nothing is sent.
    * @throws {InvalidArgumentError} if no topic filter is given, or a QoS, Retain Handling or No Local is invalid, e.g. No Local
@@ -851,8 +851,8 @@ export abstract class BaseMqttClient {
   public subscribe(
     topicFilters: string | ClientTypes.Subscription | (string | ClientTypes.Subscription)[],
     options?: ClientTypes.SubscribeOptions,
-  ): Promise<ClientTypes.SubscribeResults> {
-    const deferred = createRequestDeferred<ClientTypes.SubscribeResults>();
+  ): Promise<ClientTypes.SubscribeResult> {
+    const deferred = createRequestDeferred<ClientTypes.SubscribeResult>();
     this.sendSubscribe(topicFilters, options, arguments.length, deferred).catch((err) => deferred.reject(err));
     return deferred.promise;
   }
@@ -862,7 +862,7 @@ export abstract class BaseMqttClient {
     topicFilters: string | ClientTypes.Subscription | (string | ClientTypes.Subscription)[],
     options: ClientTypes.SubscribeOptions | undefined,
     argumentCount: number,
-    deferred: Deferred<ClientTypes.SubscribeResults>,
+    deferred: Deferred<ClientTypes.SubscribeResult>,
   ): Promise<void> {
     // First, also while not connected: the arguments before 0.3.0, e.g. from JavaScript, would send something else.
     validateOptionsArgument('subscribe', options, argumentCount);
@@ -906,7 +906,7 @@ export abstract class BaseMqttClient {
    * A rejection of an ignored promise does not terminate the process; await the promise to handle failures.
    * @param topicFilters a topic filter, or several.
    * @param options {@link ClientTypes.UnsubscribeOptions}: the MQTT 5.0 UNSUBSCRIBE properties ({@link MqttProperties.UnsubscribeProperties}).
-   * @returns the reason codes of UNSUBACK ({@link ClientTypes.UnsubscribeResults}).
+   * @returns the reason codes of UNSUBACK ({@link ClientTypes.UnsubscribeResult}).
    * @throws {StateIsNotOnlineError} if the client is not connected.
    * @throws {InvalidTopicFilterError} if a topic filter is invalid. Nothing is sent.
    * @throws {InvalidArgumentError} if no topic filter is given. Also if `options` is not an object, has `userProperties`, or a third argument
@@ -938,8 +938,8 @@ export abstract class BaseMqttClient {
   public unsubscribe(
     topicFilters: string | string[],
     options?: ClientTypes.UnsubscribeOptions,
-  ): Promise<ClientTypes.UnsubscribeResults> {
-    const deferred = createRequestDeferred<ClientTypes.UnsubscribeResults>();
+  ): Promise<ClientTypes.UnsubscribeResult> {
+    const deferred = createRequestDeferred<ClientTypes.UnsubscribeResult>();
     this.sendUnsubscribe(topicFilters, options, arguments.length, deferred).catch((err) => deferred.reject(err));
     return deferred.promise;
   }
@@ -949,7 +949,7 @@ export abstract class BaseMqttClient {
     topicFilters: string | string[],
     options: ClientTypes.UnsubscribeOptions | undefined,
     argumentCount: number,
-    deferred: Deferred<ClientTypes.UnsubscribeResults>,
+    deferred: Deferred<ClientTypes.UnsubscribeResult>,
   ): Promise<void> {
     // First, also while not connected: the arguments before 0.3.0, e.g. from JavaScript, would send something else.
     validateOptionsArgument('unsubscribe', options, argumentCount);
@@ -1746,7 +1746,7 @@ export abstract class BaseMqttClient {
 
   /**
    * Ends the flow of a sent PUBLISH on its acknowledgment (PUBACK, PUBCOMP, or PUBREC with an error Reason Code),
-   * and resolves its publish() with the Reason Code.
+   * and resolves its publish() with the Reason Code and the Reason String.
    * If the packet cannot be removed from the store, the acknowledgment is handled as not received: the connection is
    * closed, and the stored packet is resent after reconnecting, to be acknowledged again. publish() keeps waiting.
    */
@@ -1759,11 +1759,8 @@ export abstract class BaseMqttClient {
       await this.disconnectWithError(Mqtt.ReasonCode.UnspecifiedError);
       return;
     }
-    if (packet.reasonCode) {
-      deferred?.resolve({ result: packet.reasonCode, reason: packet.properties?.reasonString });
-    } else {
-      deferred?.resolve({ result: Mqtt.ReasonCode.Success });
-    }
+    // Also on success: MQTT 5.0 allows a Reason String with Reason Code 0x00. MQTT 3.1.1 has neither.
+    deferred?.resolve({ reasonCode: packet.reasonCode ?? Mqtt.ReasonCode.Success, reasonString: packet.properties?.reasonString });
   }
 
   /** Handles PUBACK: completes a QoS 1 publish. */
@@ -1868,14 +1865,13 @@ export abstract class BaseMqttClient {
   private async handleSuback(packet: SubackPacket): Promise<void> {
     if (await this.#session.packetIdInUse(packet.packetId)) {
       // MQTT 5.0 SUBACK has Reason Codes, MQTT 3.1.1 SUBACK has Return Codes: the decoder sets one of them.
-      const rvList = packet.reasonCodes ?? packet.returnCodes ?? [];
+      const reasonCodes = packet.reasonCodes ?? packet.returnCodes ?? [];
 
       // Take the deferred before releasing the packet ID: a subscribe() that gets the ID again must not lose its own.
       const deferred = this.#session.getSubscribeDeferred(packet.packetId);
       this.#session.releasePacketId(packet.packetId);
       if (deferred) {
-        const reason = packet.properties?.reasonString;
-        deferred.resolve({ reasons: rvList, reason });
+        deferred.resolve({ reasonCodes, reasonString: packet.properties?.reasonString });
       }
     } else {
       this.log(`Unknown packetId received, ignoring it. (packetId:${packet.packetId})`, 'suback');
@@ -1890,8 +1886,7 @@ export abstract class BaseMqttClient {
       this.#session.releasePacketId(packet.packetId);
       if (deferred) {
         if (packet.reasonCodes) {
-          const reason = packet.properties?.reasonString;
-          deferred.resolve({ reasonCodes: packet.reasonCodes, reason });
+          deferred.resolve({ reasonCodes: packet.reasonCodes, reasonString: packet.properties?.reasonString });
         } else {
           deferred.resolve({});
         }
