@@ -42,6 +42,7 @@ import type {
   AnyPacket,
   AuthPacket,
   ConnackPacket,
+  ConnectPacket,
   DisconnectPacket,
   PingrespPacket,
   PubackPacket,
@@ -118,10 +119,10 @@ function createRequestDeferred<T>(): Deferred<T> {
 }
 
 /**
- * Copies the PUBLISH properties given to publish(), with the Uint8Array and the arrays in them, so that the caller may
- * change or reuse its objects as soon as publish() returns.
+ * Copies the PUBLISH properties given to publish() or the Will properties given to connect(), with the Uint8Array and the
+ * arrays in them, so that the caller may change or reuse its objects as soon as the method returns.
  */
-function copyPublishProperties(properties: MqttProperties.UserPublishProperties): MqttProperties.UserPublishProperties {
+function copyMessageProperties<T extends MqttProperties.UserPublishProperties | MqttProperties.WillProperties>(properties: T): T {
   const copy = { ...properties };
   if (properties.correlationData) {
     copy.correlationData = new Uint8Array(properties.correlationData);
@@ -130,6 +131,25 @@ function copyPublishProperties(properties: MqttProperties.UserPublishProperties)
     copy.userProperties = properties.userProperties.map(({ key, val }) => ({ key, val }));
   }
   return copy;
+}
+
+/** The will message of CONNECT. */
+type Will = NonNullable<ConnectPacket['will']>;
+
+/**
+ * Copies the will given to connect(), with the payload as bytes: a string is encoded as UTF-8. The client keeps the copy for
+ * the next connect() calls, so the caller may change or reuse its objects as soon as connect() returns.
+ */
+function copyWill(will: NonNullable<ClientTypes.ConnectOptions['will']>): Will {
+  const { payload, properties } = will;
+  return {
+    retain: will.retain,
+    qos: will.qos,
+    topic: will.topic,
+    // new Uint8Array() makes a plain copy, also of a subclass whose slice() shares the memory, such as Buffer.
+    payload: typeof payload === 'string' ? MqttUtils.stringToBytes(payload) : payload && new Uint8Array(payload),
+    properties: properties && copyMessageProperties(properties),
+  };
 }
 
 /**
@@ -166,7 +186,8 @@ export abstract class BaseMqttClient {
    * @ignore
    */
   protected protocolVersion: Mqtt.ProtocolVersion;
-  #clean: boolean;
+  // Clean Start of ClientOptions, used by the connect() calls without `clean`.
+  readonly #clean: boolean;
   #connectTimeout: number;
   #disconnectTimeout: number;
   #state: ConnectionState = { kind: 'offline' };
@@ -218,6 +239,8 @@ export abstract class BaseMqttClient {
   protected privateKey?: string;
 
   #connectProperties?: MqttProperties.ConnectProperties;
+  // The will message of the last connect(), sent again by the connect() calls without `will`.
+  #will?: Will;
 
   /**
    * Dispatches the client events registered with `on()`.
@@ -391,13 +414,17 @@ export abstract class BaseMqttClient {
    * When the returned promise rejects, or resolves with a CONNACK that rejects the connection, the client is offline again,
    * so this method can be called again right away.
    * A rejection of an ignored promise does not terminate the process; await the promise to handle failures.
+   * The properties and the will message are kept: a later call without them, e.g. `connect()` to reconnect, sends them
+   * again (`will: null` stops sending the will message). `clean` applies to its call only.
    *
    * @param options {@link ClientTypes.ConnectOptions}: clean start, MQTT 5.0 properties ({@link MqttProperties.ConnectProperties}) and will message.
    * @returns the received CONNACK packet ({@link MqttPackets.ConnackPacket}). Check its `reasonCode` (MQTT 5.0) or `returnCode` (MQTT 3.1.1):
    * the promise resolves even when the broker refuses the connection.
    * @throws {StateIsNotOfflineError} if the client is already connected or connecting.
    * @throws {InvalidTopicNameError} if the Will Topic or Will Response Topic is not a valid Topic Name. Nothing is sent.
-   * @throws {InvalidArgumentError} if the Will QoS is not 0, 1 or 2, or the Will Payload is longer than 65,535 bytes. Nothing is sent.
+   * @throws {InvalidArgumentError} if `will` is neither an object nor null, the Will QoS is not 0, 1 or 2, or the Will Payload
+   * is not a string or a Uint8Array, is longer than 65,535 bytes, or is a string with a lone surrogate, which UTF-8 cannot
+   * encode. Nothing is sent, and the kept properties and will message do not change.
    * @throws {InvalidPropertyError} if a CONNECT or Will property is invalid. Nothing is sent.
    * @throws {PacketTooLargeError} if CONNECT is larger than MQTT allows. No connection is opened.
    * @throws {MqttPacketSerializeError} if CONNECT cannot be encoded, e.g. a property that is not one of CONNECT, which connect()
@@ -446,12 +473,11 @@ export abstract class BaseMqttClient {
    * import { Mqtt, MqttClient } from '@ymjacky/mqtt5';
    *
    * const client = new MqttClient();
-   * const willPayload = new TextEncoder().encode('will message');
    * await client.connect({
    *   will: {
    *     topic: 'topicA',
    *     qos: Mqtt.QoS.AtLeastOnce,
-   *     payload: willPayload,
+   *     payload: 'will message',
    *     properties: { userProperties: [{ key: 'userProp1', val: 'userData1' }] },
    *   },
    * });
@@ -473,9 +499,13 @@ export abstract class BaseMqttClient {
 
     validateConnect(options, this.protocolVersion);
 
+    // Clean Start applies to this call only: e.g. connect({ clean: true }) to discard the session must not make the next
+    // connect() calls discard it too.
     const clean = options?.clean ?? this.#clean;
-    // The properties are saved for reconnect.
+    // The properties and the will are saved for reconnect: a connect() without them sends them again. `will: null` sends
+    // no will message, and forgets the saved one.
     let connectProperties = options?.properties ?? this.#connectProperties;
+    const will = options?.will === undefined ? this.#will : options.will === null ? undefined : copyWill(options.will);
     if (this.#incomingTopicAliasMaximum) {
       // Tell the broker that you can receive topic alias
       connectProperties = { ...connectProperties, topicAliasMaximum: this.#incomingTopicAliasMaximum };
@@ -490,7 +520,7 @@ export abstract class BaseMqttClient {
       clean,
       keepAlive: this.#keepAlive,
       properties: connectProperties,
-      will: options?.will,
+      will,
     };
     // The limits of the previous connection do not apply: the new ones come in CONNACK.
     this.#maximumPacketSizeAboutSend = undefined;
@@ -500,8 +530,8 @@ export abstract class BaseMqttClient {
     // Encode before opening the connection: if it fails, nothing is opened or changed.
     const bytes = this.encodePacket(connectPacket);
 
-    this.#clean = clean;
     this.#connectProperties = connectProperties;
+    this.#will = will;
     const connection: Connection = { connect: deferred, closed: new Deferred<void>() };
     const opening = new AbortController();
     // Aborts the opening of the connection, or closes the connection. detectClosed() then rejects connect() with `reason`.
@@ -578,8 +608,8 @@ export abstract class BaseMqttClient {
    * @returns the result of the publish flow ({@link ClientTypes.PublishResult}): its `reasonCode` is 0x80 (128) or more on failure.
    * @throws {StateIsNotOnlineError} if the client is not connected.
    * @throws {InvalidTopicNameError} if `topic` or the Response Topic is not a valid Topic Name. Nothing is sent.
-   * @throws {InvalidArgumentError} if a string payload contains a lone surrogate, which UTF-8 cannot encode, the QoS is not
-   * 0, 1 or 2, or `dup` is true with QoS 0. Also if `options` is not an object, or a fourth argument is given:
+   * @throws {InvalidArgumentError} if the payload is not a string or a Uint8Array, or is a string with a lone surrogate,
+   * which UTF-8 cannot encode, the QoS is not 0, 1 or 2, or `dup` is true with QoS 0. Also if `options` is not an object, or a fourth argument is given:
    * the properties are `options.properties` since 0.3.0. Nothing is sent.
    * @throws {QoSNotSupportedError} if the QoS is higher than the Maximum QoS of the broker (CONNACK). Nothing is sent.
    * @throws {RetainNotSupportedError} if `retain` is true and the broker does not support retained messages. Nothing is sent.
@@ -655,7 +685,7 @@ export abstract class BaseMqttClient {
     // while the PUBLISH waits for its turn and, for QoS 1 and 2, is kept in the session to be resent after reconnecting.
     // new Uint8Array() makes a plain copy, also of a subclass whose slice() shares the memory, such as Buffer.
     const buffer: Uint8Array = (typeof payload === 'string') ? MqttUtils.stringToBytes(payload) : new Uint8Array(payload);
-    const publishProperties = properties && copyPublishProperties(properties);
+    const publishProperties = properties && copyMessageProperties(properties);
 
     const finished = await this.waitForPublishTurn();
     try {

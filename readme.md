@@ -162,13 +162,16 @@ const connack = await client.connect({
   },
   will: {
     topic: 'clients/clientA/status',
-    payload: new TextEncoder().encode('offline'),
+    payload: 'offline',
     qos: Mqtt.QoS.AtLeastOnce,
     retain: true,
   },
 });
 console.log(connack.sessionPresent);
 ```
+
+The client keeps `properties` and `will`: a later `connect()` without them, e.g. to reconnect, sends them again. `will: null` stops sending the will message.
+`clean` applies to its call only: a `connect()` without it uses the `clean` option of the client.
 
 `maximumPacketSize` (MQTT 5.0) limits the size of the packets the broker sends. If the broker sends a larger one, the client does not receive it: it
 sends DISCONNECT with the Reason Code 0x95 (Packet too large), as soon as the fixed header tells the size of the packet, and the connection is closed.
@@ -833,7 +836,8 @@ See [examples/deno/session_store_kv.ts](https://github.com/ymjacky/mqtt5/blob/ma
 A message is removed from the store when the broker acknowledges it. To remove the messages that are left, use one of the following:
 
 - **Start a new session**: connect with Clean Start, `await client.connect({ clean: true })`. The broker discards its session too, and the client removes the
-  messages of its Client Identifier from the store.
+  messages of its Client Identifier from the store. It applies to that call only: the next `connect()` keeps the new session when the `clean` option of the
+  client is false.
 - **Delete the keys** of the Client Identifier, while no client uses them:
 
   ```ts

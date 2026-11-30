@@ -1475,6 +1475,55 @@ Deno.test({ name: '@publish string payload', only: false }, async (context) => {
   );
 }); // @publish string payload
 
+Deno.test({ name: '@publish payload type', only: false }, async (context) => {
+  await context.step(
+    'rejects a payload that is not a string or a Uint8Array instead of sending other bytes, and sends nothing',
+    async () => {
+      const broker = new TestBroker();
+      try {
+        broker.listen();
+        broker.on('connect', (event) => {
+          const packet = event.detail;
+          broker.sendConnack(packet.clientId, false, packet.protocolVersion);
+        });
+
+        const client = new MqttClient({ clientId: 'cid', logger: logger });
+        await client.connect();
+
+        const { promise, resolve } = Promise.withResolvers<void>();
+        const received: MqttPackets.PublishPacket[] = [];
+        broker.on('publish', (event) => {
+          received.push(event.detail);
+          resolve();
+        });
+
+        // What JavaScript callers may pass: 42 was sent as 42 zero bytes, an object and null as an empty payload.
+        const payloads: unknown[] = [42, { temperature: 23.5 }, null, [1, 2, 3], new DataView(new ArrayBuffer(2))];
+        for (const qos of [Mqtt.QoS.AtMostOnce, Mqtt.QoS.AtLeastOnce, Mqtt.QoS.ExactlyOnce]) {
+          for (const payload of payloads) {
+            await assertRejects(
+              () => client.publish('rejected', payload as string, { qos }),
+              ClientErrors.InvalidArgumentError,
+              'payload must be a string or a Uint8Array',
+            );
+          }
+        }
+
+        // Nothing was sent: the next valid publish is the first PUBLISH the broker receives.
+        await client.publish('topicA', 'x');
+        await promise;
+        assertEquals(received.map((packet) => packet.topic), ['topicA']);
+        // The rejected QoS 1 / QoS 2 publishes did not acquire a packet ID or enter the session.
+        assertEquals(await client.publishInflightCount(), 0);
+      } catch (err) {
+        fail(`error occured: ${err}`);
+      } finally {
+        await broker.destroy();
+      }
+    },
+  );
+}); // @publish payload type
+
 Deno.test({ name: '@publish property of 0', only: false }, async (context) => {
   await context.step(
     'sends a Payload Format Indicator of 0 as it is given, instead of leaving it out',

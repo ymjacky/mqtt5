@@ -26,7 +26,7 @@ export type ClientOptions = {
    */
   clientId?: string;
   /**
-   * Clean Start (MQTT 5.0) / Clean Session (MQTT 3.1.1). Can be overridden by {@link ConnectOptions.clean}.
+   * Clean Start (MQTT 5.0) / Clean Session (MQTT 3.1.1). Can be overridden for one connect() call by {@link ConnectOptions.clean}.
    * @default {true}
    */
   clean?: boolean;
@@ -115,11 +115,22 @@ export type ClientOptions = {
 
 /** Options for {@link MqttClient.connect} / {@link WebSocketMqttClient.connect}. */
 export type ConnectOptions = {
-  /** Clean Start (MQTT 5.0) / Clean Session (MQTT 3.1.1). Overrides {@link ClientOptions.clean}. */
+  /**
+   * Clean Start (MQTT 5.0) / Clean Session (MQTT 3.1.1) of this call only: it overrides {@link ClientOptions.clean}, and a
+   * later connect() without `clean` uses {@link ClientOptions.clean} again. E.g. `connect({ clean: true })` discards the
+   * session once, and the next `connect()` keeps the new session when {@link ClientOptions.clean} is false.
+   */
   clean?: boolean;
-  /** MQTT 5.0 CONNECT properties. They are kept and sent again on reconnect. */
+  /**
+   * MQTT 5.0 CONNECT properties. They are kept: a later connect() without `properties` sends them again, e.g. when
+   * reconnecting with `connect()`.
+   */
   properties?: MqttProperties.ConnectProperties;
-  /** Will message, published by the broker when the connection is closed without a DISCONNECT. */
+  /**
+   * Will message, published by the broker when the connection is closed without a DISCONNECT. It is kept, like `properties`:
+   * a later connect() without `will` sends it again, e.g. when reconnecting with `connect()`. `null` sends no will message,
+   * and stops sending the kept one. The client keeps a copy: changing the object after connect() does not change what is sent.
+   */
   will?: {
     /** Retain flag of the will message. */
     retain?: boolean;
@@ -127,11 +138,14 @@ export type ConnectOptions = {
     qos?: Mqtt.QoS;
     /** Topic of the will message. */
     topic: string;
-    /** Payload of the will message. */
-    payload?: Uint8Array;
+    /**
+     * Payload of the will message, at most 65,535 bytes. A Uint8Array is sent as it is; a string is encoded as UTF-8, like the
+     * payload of publish(). Another value makes connect() reject with `InvalidArgumentError`.
+     */
+    payload?: string | Uint8Array;
     /** MQTT 5.0 will properties. */
     properties?: MqttProperties.WillProperties;
-  };
+  } | null;
 };
 
 /** Options for {@link MqttClient.publish} / {@link WebSocketMqttClient.publish}. */

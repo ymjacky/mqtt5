@@ -290,6 +290,10 @@ export function validatePublish(
     // A Uint8Array is sent as it is: a payload may be any bytes. A string is encoded as UTF-8, which cannot encode a lone
     // surrogate: TextEncoder would send U+FFFD in its place, so the subscribers would not get the string that was given.
     validateNoLoneSurrogate(payload, 'payload');
+  } else if (!(payload instanceof Uint8Array)) {
+    // Another value, e.g. from JavaScript, would be copied with new Uint8Array() and sent as other bytes: a number as that
+    // many zero bytes, an object as an empty payload.
+    throw new InvalidArgumentError('payload must be a string or a Uint8Array');
   }
   validateZeroToTwo(qos, 'qos');
   if (dup && qos === Mqtt.QoS.AtMostOnce) {
@@ -503,24 +507,26 @@ function validateUtf8EncodedStringOption(value: unknown, name: string): void {
 }
 
 /**
- * Checks the `password` option, which is Binary Data in CONNECT: at most 65,535 bytes. A string is sent as its UTF-8 bytes,
- * so U+0000 is allowed, but a lone surrogate is not. The message does not tell the value.
+ * Checks a value that is Binary Data in CONNECT, the `password` option or the Will Payload: a string or a Uint8Array of at
+ * most 65,535 bytes. A string is sent as its UTF-8 bytes, so U+0000 is allowed, but a lone surrogate is not. Another value,
+ * e.g. from JavaScript, would be sent as other bytes. The message does not tell the value, which may be a credential.
+ * @param name the name of the value, used in the error message, e.g. `password`.
  * @throws {InvalidArgumentError}
  */
-function validatePasswordOption(value: unknown): void {
+function validateBinaryData(value: unknown, name: string): void {
   if (typeof value === 'string') {
     const length = utf8Length(value);
     if (length > maxDataLength) {
-      throw new InvalidArgumentError(`password must be at most ${maxDataLength} bytes long in UTF-8 (got ${length})`);
+      throw new InvalidArgumentError(`${name} must be at most ${maxDataLength} bytes long in UTF-8 (got ${length})`);
     }
-    validateNoLoneSurrogate(value, 'password');
+    validateNoLoneSurrogate(value, name);
     return;
   }
   if (!(value instanceof Uint8Array)) {
-    throw new InvalidArgumentError('password must be a string or a Uint8Array');
+    throw new InvalidArgumentError(`${name} must be a string or a Uint8Array`);
   }
   if (value.length > maxDataLength) {
-    throw new InvalidArgumentError(`password must be at most ${maxDataLength} bytes long (got ${value.length})`);
+    throw new InvalidArgumentError(`${name} must be at most ${maxDataLength} bytes long (got ${value.length})`);
   }
 }
 
@@ -533,7 +539,7 @@ function validatePasswordOption(value: unknown): void {
  *   from 0 to 65,535, the values a Two Byte Integer can hold: another value would not reach the broker as it is (e.g. a
  *   Keep Alive of 70,000 would be sent as 4,464).
  * - The UTF-8 Encoded Strings of CONNECT: `clientId` and `username` (see {@link validateUtf8EncodedStringOption}).
- * - The Binary Data of CONNECT: `password` (see {@link validatePasswordOption}).
+ * - The Binary Data of CONNECT: `password` (see {@link validateBinaryData}).
  *
  * The encoder of CONNECT would reject the same strings, but only in connect(), and without telling which value is wrong.
  * @throws {InvalidArgumentError}
@@ -556,13 +562,14 @@ export function validateClientOptions(options: ClientOptions | undefined, protoc
     validateUtf8EncodedStringOption(options.username, 'username');
   }
   if (typeof options?.password !== 'undefined') {
-    validatePasswordOption(options.password);
+    validateBinaryData(options.password, 'password');
   }
 }
 
 /**
  * Checks the options of connect(): the CONNECT properties and the Will.
- * The Will Topic is a Topic Name, the Will QoS is 0, 1 or 2 and the Will Payload is at most 65,535 bytes.
+ * The Will is an object, or null for no Will. The Will Topic is a Topic Name, the Will QoS is 0, 1 or 2 and the Will Payload
+ * is Binary Data (see {@link validateBinaryData}).
  * @throws {InvalidTopicNameError}
  * @throws {InvalidArgumentError}
  * @throws {InvalidPropertyError}
@@ -574,15 +581,19 @@ export function validateConnect(options: ConnectOptions | undefined, protocolVer
   }
 
   const will = options?.will;
-  if (!will) {
+  if (will === undefined || will === null) {
     return;
+  }
+  // Another value, e.g. `false` from JavaScript, is neither a will message nor null, which stops sending the kept one.
+  if (typeof will !== 'object' || Array.isArray(will)) {
+    throw new InvalidArgumentError(`will must be an object, or null to send no will message (got ${String(will)})`);
   }
   validateTopicName(will.topic, 'will.topic');
   if (typeof will.qos !== 'undefined') {
     validateZeroToTwo(will.qos, 'will.qos');
   }
-  if (will.payload && will.payload.length > maxDataLength) {
-    throw new InvalidArgumentError(`will.payload must be at most ${maxDataLength} bytes long (got ${will.payload.length})`);
+  if (typeof will.payload !== 'undefined') {
+    validateBinaryData(will.payload, 'will.payload');
   }
   if (mqtt5) {
     validateProperties(will.properties, 'will.properties');

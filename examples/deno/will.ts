@@ -13,12 +13,11 @@ async function main() {
     keepAlive: 60,
   });
 
-  const willPayload = new TextEncoder().encode('will message');
   await client.connect({
     will: {
       topic: 'topicA',
       qos: Mqtt.QoS.AtLeastOnce,
-      payload: willPayload,
+      payload: 'will message',
       properties: { userProperties: [{ key: 'userProp1', val: 'userData1' }] },
     },
   });

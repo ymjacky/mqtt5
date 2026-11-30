@@ -220,6 +220,34 @@ Deno.test('validatePublish accepts any other string payload, and does not check 
   }
   // A Uint8Array may be any bytes, also the encoding of a surrogate, which is not UTF-8.
   validatePublish('a', new Uint8Array([0xED, 0xA0, 0x80, 0xFF, 0x00]), 0, false, undefined, V5);
+  // A subclass of Uint8Array, such as Buffer, is a Uint8Array.
+  class Bytes extends Uint8Array {}
+  validatePublish('a', new Bytes([0x01]), 0, false, undefined, V5);
+});
+
+Deno.test('validatePublish rejects a payload that is not a string or a Uint8Array', () => {
+  // What JavaScript callers may pass. It would be sent as other bytes: 42 as 42 zero bytes, an object as an empty payload.
+  const payloads: unknown[] = [
+    42,
+    { temperature: 23.5 },
+    null,
+    undefined,
+    true,
+    [1, 2, 3],
+    new ArrayBuffer(2),
+    new DataView(new ArrayBuffer(2)),
+    new Uint16Array([1]),
+  ];
+  for (const payload of payloads) {
+    for (const protocolVersion of [V5, V3]) {
+      assertThrows(
+        () => validatePublish('a', payload as string, 0, false, undefined, protocolVersion),
+        InvalidArgumentError,
+        'payload must be a string or a Uint8Array',
+        String(payload),
+      );
+    }
+  }
 });
 
 Deno.test('validatePublish does not check the properties in MQTT 3.1.1: they are not sent', () => {
@@ -332,6 +360,60 @@ Deno.test('validateConnect does not check the properties in MQTT 3.1.1: they are
   assertThrows(() => validateConnect({ will: { topic: 'a/+' } }, V3), InvalidTopicNameError, 'will.topic');
   assertThrows(() => validateConnect({ will: { topic: 'a', qos: 3 as Mqtt.QoS } }, V3), InvalidArgumentError, 'will.qos');
   assertThrows(() => validateConnect({ will: { topic: 'a', payload: new Uint8Array(65_536) } }, V3), InvalidArgumentError, 'will.payload');
+});
+
+Deno.test('validateConnect accepts a will of null, which stops sending the kept will message', () => {
+  validateConnect({ will: null }, V5);
+  validateConnect({ will: null }, V3);
+  validateConnect({ will: undefined }, V5);
+});
+
+Deno.test('validateConnect rejects a will that is neither an object nor null', () => {
+  // What JavaScript callers may pass.
+  for (const will of [false, true, 0, 'status', [{ topic: 'a' }]]) {
+    for (const protocolVersion of [V5, V3]) {
+      assertThrows(
+        () => validateConnect({ will: will as unknown as { topic: string } }, protocolVersion),
+        InvalidArgumentError,
+        `will must be an object, or null to send no will message (got ${String(will)})`,
+        String(will),
+      );
+    }
+  }
+});
+
+Deno.test('validateConnect accepts a string will payload that is sent as its UTF-8 bytes', () => {
+  // Binary Data: U+0000 is allowed, and the limit is 65,535 bytes in UTF-8.
+  for (const payload of ['', 'offline', 'a\u0000b', '\u{FEFF}\u{1F600}', 'a'.repeat(65_535), 'あ'.repeat(21_845)]) {
+    validateConnect({ will: { topic: 'a', payload } }, V5);
+    validateConnect({ will: { topic: 'a', payload } }, V3);
+  }
+});
+
+Deno.test('validateConnect rejects a will payload that CONNECT cannot carry', () => {
+  const cases: [unknown, string][] = [
+    ['p\uD800', 'will.payload must not contain a lone surrogate, which UTF-8 cannot encode (found at index 1)'],
+    ['\uDC00', 'will.payload must not contain a lone surrogate, which UTF-8 cannot encode (found at index 0)'],
+    ['a'.repeat(65_536), 'will.payload must be at most 65535 bytes long in UTF-8 (got 65536)'],
+    ['あ'.repeat(21_846), 'will.payload must be at most 65535 bytes long in UTF-8 (got 65538)'],
+    [new Uint8Array(65_536), 'will.payload must be at most 65535 bytes long (got 65536)'],
+    // What JavaScript callers may pass.
+    [42, 'will.payload must be a string or a Uint8Array'],
+    [{ status: 'offline' }, 'will.payload must be a string or a Uint8Array'],
+    [null, 'will.payload must be a string or a Uint8Array'],
+    [[0x6F], 'will.payload must be a string or a Uint8Array'],
+    [new DataView(new ArrayBuffer(1)), 'will.payload must be a string or a Uint8Array'],
+  ];
+  for (const [payload, message] of cases) {
+    for (const protocolVersion of [V5, V3]) {
+      assertThrows(
+        () => validateConnect({ will: { topic: 'a', payload: payload as string } }, protocolVersion),
+        InvalidArgumentError,
+        message,
+        message,
+      );
+    }
+  }
 });
 
 Deno.test('validateClientOptions rejects a protocolVersion that is not 4 or 5', () => {
