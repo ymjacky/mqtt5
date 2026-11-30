@@ -397,7 +397,8 @@ export abstract class BaseMqttClient {
    * the promise resolves even when the broker refuses the connection.
    * @throws {StateIsNotOfflineError} if the client is already connected or connecting.
    * @throws {InvalidTopicNameError} if the Will Topic or Will Response Topic is not a valid Topic Name. Nothing is sent.
-   * @throws {InvalidArgumentError} if the Will QoS is not 0, 1 or 2, or the Will Payload is longer than 65,535 bytes. Nothing is sent.
+   * @throws {InvalidArgumentError} if the Will QoS is not 0, 1 or 2, or the Will Payload is not a string or a Uint8Array, is
+   * longer than 65,535 bytes, or is a string with a lone surrogate, which UTF-8 cannot encode. Nothing is sent.
    * @throws {InvalidPropertyError} if a CONNECT or Will property is invalid. Nothing is sent.
    * @throws {PacketTooLargeError} if CONNECT is larger than MQTT allows. No connection is opened.
    * @throws {MqttPacketSerializeError} if CONNECT cannot be encoded, e.g. a property that is not one of CONNECT, which connect()
@@ -446,12 +447,11 @@ export abstract class BaseMqttClient {
    * import { Mqtt, MqttClient } from '@ymjacky/mqtt5';
    *
    * const client = new MqttClient();
-   * const willPayload = new TextEncoder().encode('will message');
    * await client.connect({
    *   will: {
    *     topic: 'topicA',
    *     qos: Mqtt.QoS.AtLeastOnce,
-   *     payload: willPayload,
+   *     payload: 'will message',
    *     properties: { userProperties: [{ key: 'userProp1', val: 'userData1' }] },
    *   },
    * });
@@ -481,6 +481,7 @@ export abstract class BaseMqttClient {
       connectProperties = { ...connectProperties, topicAliasMaximum: this.#incomingTopicAliasMaximum };
     }
 
+    const will = options?.will;
     const connectPacket: AnyPacket = {
       type: 'connect',
       clientId: this.#clientId,
@@ -490,7 +491,10 @@ export abstract class BaseMqttClient {
       clean,
       keepAlive: this.#keepAlive,
       properties: connectProperties,
-      will: options?.will,
+      will: will && {
+        ...will,
+        payload: typeof will.payload === 'string' ? MqttUtils.stringToBytes(will.payload) : will.payload,
+      },
     };
     // The limits of the previous connection do not apply: the new ones come in CONNACK.
     this.#maximumPacketSizeAboutSend = undefined;

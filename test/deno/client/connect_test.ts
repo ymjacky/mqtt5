@@ -640,6 +640,79 @@ Deno.test({ name: '@connect clientId, username and password', only: false }, asy
   );
 }); // @connect clientId, username and password
 
+Deno.test({ name: '@connect will payload', only: false }, async (context) => {
+  await context.step(
+    'a string will payload is sent as its UTF-8 bytes, U+0000 included, and a Uint8Array as it is',
+    async () => {
+      const broker = new TestBroker();
+      try {
+        broker.listen();
+        const received: MqttPackets.ConnectPacket[] = [];
+        broker.on('connect', (event) => {
+          const packet = event.detail;
+          received.push(packet);
+          broker.sendConnack(packet.clientId, false, packet.protocolVersion);
+        });
+
+        const payloads: (string | Uint8Array)[] = ['offline', 'o\u0000f\u{1F600}', '', new Uint8Array([0xFF, 0x00, 0x6F])];
+        for (const protocolVersion of [Mqtt.ProtocolVersion.MqttV5, Mqtt.ProtocolVersion.MqttV3_1_1]) {
+          for (const payload of payloads) {
+            const client = new MqttClient({ clientId: 'cid', protocolVersion, logger });
+            await client.connect({ will: { topic: 'status', payload } });
+            await client.disconnect();
+          }
+        }
+        const expected = payloads.map((payload) => typeof payload === 'string' ? new TextEncoder().encode(payload) : payload);
+        assertEquals(received.map((packet) => packet.will?.payload), [...expected, ...expected]);
+        assertEquals(received.map((packet) => packet.will?.topic), Array(expected.length * 2).fill('status'));
+      } finally {
+        await broker.destroy();
+      }
+    },
+  );
+
+  await context.step(
+    'connect() rejects a will payload that CONNECT cannot carry, opens no connection, and the client can connect again',
+    async () => {
+      const broker = new TestBroker();
+      try {
+        broker.listen();
+        let connects = 0;
+        broker.on('connect', (event) => {
+          const packet = event.detail;
+          connects++;
+          broker.sendConnack(packet.clientId, false, packet.protocolVersion);
+        });
+
+        const client = new MqttClient({ clientId: 'cid', logger });
+        const cases: [unknown, string][] = [
+          // What JavaScript callers may pass: a string was sent as zero bytes of the same length.
+          [42, 'will.payload must be a string or a Uint8Array'],
+          [{ status: 'offline' }, 'will.payload must be a string or a Uint8Array'],
+          [null, 'will.payload must be a string or a Uint8Array'],
+          ['off\uD800', 'will.payload must not contain a lone surrogate, which UTF-8 cannot encode (found at index 3)'],
+          ['a'.repeat(65_536), 'will.payload must be at most 65535 bytes long in UTF-8 (got 65536)'],
+        ];
+        for (const [payload, message] of cases) {
+          await assertRejects(
+            () => client.connect({ will: { topic: 'status', payload: payload as string } }),
+            ClientErrors.InvalidArgumentError,
+            message,
+          );
+          assertEquals(client.state, 'offline');
+        }
+
+        // No connection was opened: the next connect() sends the first CONNECT the broker receives.
+        await client.connect({ will: { topic: 'status', payload: 'offline' } });
+        assertEquals(connects, 1);
+        await client.disconnect();
+      } finally {
+        await broker.destroy();
+      }
+    },
+  );
+}); // @connect will payload
+
 Deno.test({ name: '@connect failure leaves the client offline', only: false }, async (context) => {
   await context.step(
     'rejects with ConnectionClosedError when the broker closes the connection before CONNACK',

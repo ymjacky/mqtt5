@@ -172,7 +172,7 @@
  *   },
  *   will: {
  *     topic: 'clients/clientA/status',
- *     payload: new TextEncoder().encode('offline'),
+ *     payload: 'offline',
  *     qos: Mqtt.QoS.AtLeastOnce,
  *     retain: true,
  *   },

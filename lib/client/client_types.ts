@@ -127,8 +127,11 @@ export type ConnectOptions = {
     qos?: Mqtt.QoS;
     /** Topic of the will message. */
     topic: string;
-    /** Payload of the will message. */
-    payload?: Uint8Array;
+    /**
+     * Payload of the will message, at most 65,535 bytes. A Uint8Array is sent as it is; a string is encoded as UTF-8, like the
+     * payload of publish(). Another value makes connect() reject with `InvalidArgumentError`.
+     */
+    payload?: string | Uint8Array;
     /** MQTT 5.0 will properties. */
     properties?: MqttProperties.WillProperties;
   };
