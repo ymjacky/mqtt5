@@ -22,9 +22,9 @@ export * from '../id_provider/error.ts';
  * (`WebSocketMqttClient` also when the connection cannot be opened), and by `subscribe()` and `unsubscribe()` when it is
  * closed before SUBACK / UNSUBACK is received; the broker may or may not have processed the request.
  */
-export class ConnectionClosed extends MqttClientError {
+export class ConnectionClosedError extends MqttClientError {
   /** The name of the error class. */
-  override readonly name = 'ConnectionClosed' as const;
+  override readonly name = 'ConnectionClosedError' as const;
   /** Creates the error. Pass the underlying error as `options.cause`. */
   constructor(options?: ErrorOptions) {
     super(`connection closed`, options);
@@ -32,9 +32,9 @@ export class ConnectionClosed extends MqttClientError {
 }
 
 /** CONNACK was not received within `connectTimeoutMS`. Rejected by `connect()`. */
-export class ConnectTimeout extends MqttClientError {
+export class ConnectTimeoutError extends MqttClientError {
   /** The name of the error class. */
-  override readonly name = 'ConnectTimeout' as const;
+  override readonly name = 'ConnectTimeoutError' as const;
   /** Creates the error. Pass the underlying error as `options.cause`. */
   constructor(options?: ErrorOptions) {
     super('connect timed out', options);
@@ -281,9 +281,9 @@ export class UnsupportedByProtocolVersionError extends MqttClientError {
 }
 
 /** The URL protocol is not supported by the client (`MqttClient` accepts `mqtt:` and `mqtts:`). */
-export class UnexpectedUrlProtocol extends MqttClientError {
+export class UnexpectedUrlProtocolError extends MqttClientError {
   /** The name of the error class. */
-  override readonly name = 'UnexpectedUrlProtocol' as const;
+  override readonly name = 'UnexpectedUrlProtocolError' as const;
   /** Creates the error with the given details. Pass the underlying error as `options.cause`. */
   constructor(message: string, options?: ErrorOptions) {
     super(`unexpected URL protocol: ${message}`, options);

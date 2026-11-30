@@ -1563,7 +1563,7 @@ Deno.test({ name: '@publish too large', only: false }, async (context) => {
           });
         });
 
-        const client = new MqttClient({ clientId: 'cid', logger: logger, topicAliasMaximumAboutSend: 10 });
+        const client = new MqttClient({ clientId: 'cid', logger: logger, outgoingTopicAliasMaximum: 10 });
         await client.connect();
 
         const { promise, resolve } = Promise.withResolvers<void>();
@@ -1609,7 +1609,7 @@ Deno.test({ name: '@publish too large', only: false }, async (context) => {
           });
         });
 
-        const client = new MqttClient({ clientId: 'cid', logger: logger, topicAliasMaximumAboutSend: 10 });
+        const client = new MqttClient({ clientId: 'cid', logger: logger, outgoingTopicAliasMaximum: 10 });
         await client.connect();
 
         const received: { topic: string; topicAlias?: number; size: number }[] = [];

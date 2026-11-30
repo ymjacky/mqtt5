@@ -6,7 +6,7 @@ export const maxTwoByteInteger = 0xFFFF;
 
 export function numToTwoByteInteger(num: number): Uint8Array {
   if (num > maxTwoByteInteger) {
-    throw new UtilsError.NumIsOutOfRange();
+    throw new UtilsError.NumIsOutOfRangeError();
   }
   return Uint8Array.from([num >> 8, num & 0xFF]);
 }

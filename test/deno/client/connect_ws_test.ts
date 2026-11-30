@@ -14,8 +14,8 @@ Deno.test('a WebSocketMqttClient cannot be created without a url', () => {
 Deno.test('a WebSocketMqttClient cannot be created with an option that is not an integer from 0 to 65535', () => {
   const url = new URL('ws://127.0.0.1:3000/');
   assertThrows(() => new WebSocketMqttClient({ url, keepAlive: 70_000 }), ClientErrors.InvalidArgumentError, 'keepAlive');
-  assertThrows(() => new WebSocketMqttClient({ url, topicAliasMaximumAboutSend: 1.5 }), ClientErrors.InvalidArgumentError, 'topicAliasMaximumAboutSend');
-  assertThrows(() => new WebSocketMqttClient({ url, topicAliasMaximumAboutReceive: -1 }), ClientErrors.InvalidArgumentError, 'topicAliasMaximumAboutReceive');
+  assertThrows(() => new WebSocketMqttClient({ url, outgoingTopicAliasMaximum: 1.5 }), ClientErrors.InvalidArgumentError, 'outgoingTopicAliasMaximum');
+  assertThrows(() => new WebSocketMqttClient({ url, incomingTopicAliasMaximum: -1 }), ClientErrors.InvalidArgumentError, 'incomingTopicAliasMaximum');
 });
 
 Deno.test({ name: '@connect', only: false }, async (context) => {
@@ -328,7 +328,7 @@ Deno.test({ name: '@connect', only: false }, async (context) => {
 
 Deno.test({ name: '@connect ws failure leaves the client offline', only: false }, async (context) => {
   await context.step(
-    'rejects with ConnectionClosed when the broker closes the connection before CONNACK',
+    'rejects with ConnectionClosedError when the broker closes the connection before CONNACK',
     async () => {
       const broker = new TestWsBroker();
       try {
@@ -344,7 +344,7 @@ Deno.test({ name: '@connect ws failure leaves the client offline', only: false }
         });
 
         const client = new WebSocketMqttClient({ url: new URL('ws://127.0.0.1:3000/'), clientId: 'cid', logger: logger });
-        await assertRejects(() => client.connect(), ClientErrors.ConnectionClosed);
+        await assertRejects(() => client.connect(), ClientErrors.ConnectionClosedError);
 
         // The client is offline: it can connect again right away.
         const connack = await client.connect();
@@ -357,17 +357,17 @@ Deno.test({ name: '@connect ws failure leaves the client offline', only: false }
   );
 
   await context.step(
-    'rejects with ConnectionClosed when the connection cannot be opened',
+    'rejects with ConnectionClosedError when the connection cannot be opened',
     async () => {
       // Nothing listens on this port.
       const client = new WebSocketMqttClient({ url: new URL('ws://127.0.0.1:3999/'), clientId: 'cid', logger: logger });
-      await assertRejects(() => client.connect(), ClientErrors.ConnectionClosed);
-      await assertRejects(() => client.connect(), ClientErrors.ConnectionClosed);
+      await assertRejects(() => client.connect(), ClientErrors.ConnectionClosedError);
+      await assertRejects(() => client.connect(), ClientErrors.ConnectionClosedError);
     },
   );
 
   await context.step(
-    'ConnectTimeout while the WebSocket is being opened leaves the client offline',
+    'ConnectTimeoutError while the WebSocket is being opened leaves the client offline',
     async () => {
       // Accepts TCP connections but never answers the WebSocket handshake.
       const listener = Deno.listen({ port: 3998 });
@@ -379,9 +379,9 @@ Deno.test({ name: '@connect ws failure leaves the client offline', only: false }
       })();
       try {
         const client = new WebSocketMqttClient({ url: new URL('ws://127.0.0.1:3998/'), clientId: 'cid', logger: logger, connectTimeoutMS: 200 });
-        await assertRejects(() => client.connect(), ClientErrors.ConnectTimeout);
+        await assertRejects(() => client.connect(), ClientErrors.ConnectTimeoutError);
         // Not StateIsNotOfflineError: the client is offline again.
-        await assertRejects(() => client.connect(), ClientErrors.ConnectTimeout);
+        await assertRejects(() => client.connect(), ClientErrors.ConnectTimeoutError);
       } finally {
         listener.close();
         await accepting.catch(() => {});

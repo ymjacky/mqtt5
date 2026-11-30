@@ -1,8 +1,8 @@
 import { MqttClientError } from '../error/mod.ts';
 
-export class NumIsOutOfRange extends MqttClientError {
+export class NumIsOutOfRangeError extends MqttClientError {
   /** The name of the error class. */
-  override readonly name = 'NumIsOutOfRange' as const;
+  override readonly name = 'NumIsOutOfRangeError' as const;
   constructor(options?: ErrorOptions) {
     super('num is out of range', options);
   }

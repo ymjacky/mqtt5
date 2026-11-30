@@ -160,8 +160,8 @@ Deno.test('toBinaryData throws for a string with a lone surrogate, and for more 
   for (const [str, index] of loneSurrogates) {
     assertThrows(() => toBinaryData(str), MqttUtilsError.UnencodableStringError, `lone surrogate at index ${index}`, JSON.stringify(str));
   }
-  assertThrows(() => toBinaryData(new Uint8Array(65_536)), MqttUtilsError.NumIsOutOfRange);
-  assertThrows(() => toBinaryData('a'.repeat(65_536)), MqttUtilsError.NumIsOutOfRange);
+  assertThrows(() => toBinaryData(new Uint8Array(65_536)), MqttUtilsError.NumIsOutOfRangeError);
+  assertThrows(() => toBinaryData('a'.repeat(65_536)), MqttUtilsError.NumIsOutOfRangeError);
 });
 
 Deno.test('stringToBytes still puts U+FFFD in place of a lone surrogate: its callers check the string first', () => {

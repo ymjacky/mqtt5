@@ -269,7 +269,7 @@ Deno.test({ name: '@connection state: connect() failures', only: false }, async 
           closedCount++;
         });
 
-        // Not ConnectionClosed, which would look like a failure worth retrying.
+        // Not ConnectionClosedError, which would look like a failure worth retrying.
         await assertRejects(() => settleWithin(client.connect(), 'connect()'), Deno.errors.InvalidData, 'certificate');
         await delay(100);
         assertEquals(closedCount, 1);
@@ -454,7 +454,7 @@ Deno.test({ name: '@connection state: session store while CONNACK is handled', o
         first.close();
 
         // The first connect() ends with its connection.
-        await assertRejects(() => settleWithin(connecting, 'the first connect()'), ClientErrors.ConnectionClosed);
+        await assertRejects(() => settleWithin(connecting, 'the first connect()'), ClientErrors.ConnectionClosedError);
 
         // The client reconnects; the broker has not answered the second CONNECT yet.
         const second = await server.connection(1);
@@ -995,7 +995,7 @@ Deno.test({ name: '@connection state: topic aliases of the broker', only: false 
     'a topic alias registered on a previous connection is not used on the next connection',
     async () => {
       const broker = new TestBroker();
-      const client = new MqttClient({ clientId: 'cid', logger: logger, topicAliasMaximumAboutReceive: 10, disconnectTimeoutMS: 100 });
+      const client = new MqttClient({ clientId: 'cid', logger: logger, incomingTopicAliasMaximum: 10, disconnectTimeoutMS: 100 });
       try {
         broker.listen();
         broker.on('connect', (event) => {
@@ -1054,7 +1054,7 @@ Deno.test({ name: '@connection state: disconnect() while connecting', only: fals
         events.push('disconnect({ force: true }) resolved');
 
         // connect() fails, the connection is closed, and the client is offline.
-        await assertRejects(() => settleWithin(connecting, 'connect()'), ClientErrors.ConnectionClosed);
+        await assertRejects(() => settleWithin(connecting, 'connect()'), ClientErrors.ConnectionClosedError);
         assertEquals(events, ['closed', 'disconnect({ force: true }) resolved']);
         await settleWithin(first.closed, 'the connection');
 
@@ -1085,7 +1085,7 @@ Deno.test({ name: '@connection state: disconnect() while connecting', only: fals
         await delay(50);
 
         await settleWithin(client.disconnect({ force: true }), 'disconnect({ force: true })', 500);
-        await assertRejects(() => settleWithin(connecting, 'connect()'), ClientErrors.ConnectionClosed);
+        await assertRejects(() => settleWithin(connecting, 'connect()'), ClientErrors.ConnectionClosedError);
 
         // The connection that opens later is closed.
         let lateConnectionClosed = false;
@@ -1114,7 +1114,7 @@ Deno.test({ name: '@connection state: disconnect() while connecting', only: fals
 
         await settleWithin(client.disconnect({ force: true }), 'disconnect({ force: true })', 500);
         await settleWithin(disconnecting, 'disconnect()', 500);
-        await assertRejects(() => settleWithin(connecting, 'connect()'), ClientErrors.ConnectionClosed);
+        await assertRejects(() => settleWithin(connecting, 'connect()'), ClientErrors.ConnectionClosedError);
         // Nothing was sent after CONNECT.
         const connectLength = connection.received.length;
         await settleWithin(connection.closed, 'the connection');
@@ -1137,9 +1137,9 @@ Deno.test({ name: '@connection state: disconnect() while connecting', only: fals
         const connection = await server.connection(0);
         await waitUntil(() => connection.received.length > 0, 'CONNECT');
 
-        // Not rejected with ConnectTimeout: the client is offline, which is what disconnect() is for.
+        // Not rejected with ConnectTimeoutError: the client is offline, which is what disconnect() is for.
         await settleWithin(client.disconnect(), 'disconnect()');
-        await assertRejects(() => connecting, ClientErrors.ConnectTimeout);
+        await assertRejects(() => connecting, ClientErrors.ConnectTimeoutError);
       } finally {
         await client.disconnect({ force: true });
         await server.close();

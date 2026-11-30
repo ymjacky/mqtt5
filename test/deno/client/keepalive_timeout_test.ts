@@ -149,7 +149,7 @@ Deno.test({ name: '@keepAliveTimeout', only: false }, async (context) => {
   );
 
   await context.step(
-    'connect rejects with ConnectTimeout when CONNACK is not received',
+    'connect rejects with ConnectTimeoutError when CONNACK is not received',
     async () => {
       const broker = new TestBroker();
 
@@ -166,7 +166,7 @@ Deno.test({ name: '@keepAliveTimeout', only: false }, async (context) => {
 
         await assertRejects(
           () => client.connect(),
-          ClientErrors.ConnectTimeout,
+          ClientErrors.ConnectTimeoutError,
         );
       } finally {
         await broker.destroy();
@@ -196,7 +196,7 @@ Deno.test({ name: '@keepAliveTimeout', only: false }, async (context) => {
   );
 
   await context.step(
-    'connect rejects with UnexpectedUrlProtocol for an unsupported URL protocol',
+    'connect rejects with UnexpectedUrlProtocolError for an unsupported URL protocol',
     async () => {
       const client = new MqttClient({
         url: new URL('ws://127.0.0.1:1883'),
@@ -206,7 +206,7 @@ Deno.test({ name: '@keepAliveTimeout', only: false }, async (context) => {
 
       await assertRejects(
         () => client.connect(),
-        ClientErrors.UnexpectedUrlProtocol,
+        ClientErrors.UnexpectedUrlProtocolError,
       );
     },
   );

@@ -1,6 +1,6 @@
 import { BaseMqttClient } from './base_mqtt_client.ts';
 import type * as ClientTypes from './client_types.ts';
-import { SendPacketError, UnexpectedUrlProtocol } from './error.ts';
+import { SendPacketError, UnexpectedUrlProtocolError } from './error.ts';
 
 // The port to connect to when the URL has none.
 const defaultPorts = { 'mqtt:': 1883, 'mqtts:': 8883 } as const;
@@ -64,7 +64,7 @@ export class MqttClient extends BaseMqttClient {
    * @param options client options. `url` must use `mqtt:` or `mqtts:` (default `mqtt://127.0.0.1:1883`).
    * Without a port in the URL, the client connects to 1883 (`mqtt:`) or 8883 (`mqtts:`).
    * @throws {InvalidArgumentError} if `protocolVersion` is not `Mqtt.ProtocolVersion.MqttV5` or
-   * `Mqtt.ProtocolVersion.MqttV3_1_1`, if `keepAlive`, `topicAliasMaximumAboutSend` or `topicAliasMaximumAboutReceive`
+   * `Mqtt.ProtocolVersion.MqttV3_1_1`, if `keepAlive`, `outgoingTopicAliasMaximum` or `incomingTopicAliasMaximum`
    * is not an integer from 0 to 65,535, if
    * `clientId` or `username` is longer than 65,535 bytes in UTF-8 or contains U+0000 or a lone surrogate, if `password` is
    * longer than 65,535 bytes or a string with a lone surrogate, or if the `outgoingStore` cannot be used with the `clientId`.
@@ -82,7 +82,7 @@ export class MqttClient extends BaseMqttClient {
     const openSocket = async () => {
       const protocol = this.url.protocol;
       if (protocol !== 'mqtt:' && protocol !== 'mqtts:') {
-        throw new UnexpectedUrlProtocol(`${protocol.slice(0, -1)}`);
+        throw new UnexpectedUrlProtocolError(`${protocol.slice(0, -1)}`);
       }
       // A URL without a port has the default port of its protocol.
       const port = this.url.port !== '' ? Number(this.url.port) : defaultPorts[protocol];

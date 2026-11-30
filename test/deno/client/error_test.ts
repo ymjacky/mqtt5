@@ -9,9 +9,9 @@ type ErrorFactory = (options?: ErrorOptions) => Error;
 // One factory for each error class that users can catch, by the name of its class.
 const errors: Record<string, ErrorFactory> = {
   MqttClientError: (options) => new ClientErrors.MqttClientError('m', options),
-  ConnectionClosed: (options) => new ClientErrors.ConnectionClosed(options),
+  ConnectionClosedError: (options) => new ClientErrors.ConnectionClosedError(options),
   MalformedPacketError: (options) => new ClientErrors.MalformedPacketError('m', options),
-  ConnectTimeout: (options) => new ClientErrors.ConnectTimeout(options),
+  ConnectTimeoutError: (options) => new ClientErrors.ConnectTimeoutError(options),
   InvalidPacketBeforeConnackError: (options) => new ClientErrors.InvalidPacketBeforeConnackError(Mqtt.ReasonCode.MalformedPacket, options),
   StateIsNotOfflineError: (options) => new ClientErrors.StateIsNotOfflineError('m', options),
   StateIsNotOnlineError: (options) => new ClientErrors.StateIsNotOnlineError('m', options),
@@ -30,7 +30,7 @@ const errors: Record<string, ErrorFactory> = {
   SubscriptionIdentifiersNotSupportedError: (options) => new ClientErrors.SubscriptionIdentifiersNotSupportedError(options),
   SharedSubscriptionsNotSupportedError: (options) => new ClientErrors.SharedSubscriptionsNotSupportedError('$share/g/a', options),
   UnsupportedByProtocolVersionError: (options) => new ClientErrors.UnsupportedByProtocolVersionError('m', options),
-  UnexpectedUrlProtocol: (options) => new ClientErrors.UnexpectedUrlProtocol('m', options),
+  UnexpectedUrlProtocolError: (options) => new ClientErrors.UnexpectedUrlProtocolError('m', options),
   MqttPacketParseError: (options) => new MqttPackets.MqttPacketsError.MqttPacketParseError('m', options),
   MqttPacketSerializeError: (options) => new MqttPackets.MqttPacketsError.MqttPacketSerializeError('m', options),
   UnsupportedPacketError: (options) => new MqttPackets.MqttPacketsError.UnsupportedPacketError('m', options),
@@ -43,7 +43,7 @@ const errors: Record<string, ErrorFactory> = {
 
 // The error classes that are not exported: users see them only as the `cause` of another error.
 const internalErrors: Record<string, ErrorFactory> = {
-  NumIsOutOfRange: (options) => new MqttUtilsError.NumIsOutOfRange(options),
+  NumIsOutOfRangeError: (options) => new MqttUtilsError.NumIsOutOfRangeError(options),
   RemainingLengthError: (options) => new MqttUtilsError.RemainingLengthError('m', options),
   InvalidUtf8EncodedStringError: (options) => new MqttUtilsError.InvalidUtf8EncodedStringError('m', options),
   UnencodableStringError: (options) => new MqttUtilsError.UnencodableStringError('m', options),
@@ -108,14 +108,14 @@ Deno.test('InvalidPacketBeforeConnackError has the reason the connection was clo
 Deno.test('the error classes stay apart as types', () => {
   // Checked by the type checker: an error of one class does not have the type of another, even with the same members.
   // @ts-expect-error another class
-  const _closed: ClientErrors.ConnectionClosed = new ClientErrors.ConnectTimeout();
+  const _closed: ClientErrors.ConnectionClosedError = new ClientErrors.ConnectTimeoutError();
   // @ts-expect-error not about broker support
   const _notSupported: ClientErrors.NotSupportedByBrokerError = new ClientErrors.InvalidArgumentError('m');
   // @ts-expect-error not about broker support
   const _protocolVersion: ClientErrors.NotSupportedByBrokerError = new ClientErrors.UnsupportedByProtocolVersionError('m');
   const _subclass: ClientErrors.NotSupportedByBrokerError = new ClientErrors.RetainNotSupportedError();
   // Every error class of this library has the type of the base class.
-  const _base: ClientErrors.MqttClientError = new ClientErrors.ConnectTimeout();
+  const _base: ClientErrors.MqttClientError = new ClientErrors.ConnectTimeoutError();
   const _packets: ClientErrors.MqttClientError = new MqttPackets.MqttPacketsError.MqttPacketParseError('m');
   const _properties: ClientErrors.MqttClientError = new MqttProperties.UnsupportedPropertyError(0);
 });

@@ -77,8 +77,8 @@ from 0 to 65535, or a `clientId` that contains U+0000.
 | `pingrespTimeoutMS`             | `2000`                         | Time to wait for PINGRESP, in milliseconds.                                                                                           |
 | `caCerts`                       | -                              | CA certificates (PEM) to trust in addition to the default root certificates, for `mqtts:` (`MqttClient` only). See [TLS](#tls-mqtts). |
 | `cert` / `privateKey`           | -                              | Client certificate and private key (PEM) for TLS client authentication (`MqttClient` only).                                           |
-| `topicAliasMaximumAboutSend`    | -                              | MQTT 5.0: topic alias maximum for outgoing PUBLISH packets, from `0` to `65535`. See [Topic aliases](#topic-aliases).                 |
-| `topicAliasMaximumAboutReceive` | -                              | MQTT 5.0: topic alias maximum sent to the broker in CONNECT, from `0` to `65535`. See [Topic aliases](#topic-aliases).                |
+| `outgoingTopicAliasMaximum`     | -                              | MQTT 5.0: topic alias maximum for outgoing PUBLISH packets, from `0` to `65535`. See [Topic aliases](#topic-aliases).                 |
+| `incomingTopicAliasMaximum`     | -                              | MQTT 5.0: topic alias maximum sent to the broker in CONNECT, from `0` to `65535`. See [Topic aliases](#topic-aliases).                |
 | `outgoingStore`                 | in memory                      | Where QoS 1 / QoS 2 messages in flight are kept. See [Session store](#session-store).                                                 |
 | `logger`                        | -                              | `(msg: string, ...args: unknown[]) => void`, called with debug logs.                                                                  |
 
@@ -331,7 +331,7 @@ The broker discards the will message on a normal DISCONNECT (Reason Code 0x00). 
 are not sent either.
 
 While `connect()` is in progress, `disconnect()` waits for it and then disconnects; it resolves also when `connect()` fails. `disconnect({ force: true })` gives up
-`connect()` at once: `connect()` rejects with `ConnectionClosed`.
+`connect()` at once: `connect()` rejects with `ConnectionClosedError`.
 
 [examples/deno/reconnect.ts](https://github.com/ymjacky/mqtt5/blob/main/examples/deno/reconnect.ts) reconnects when the broker closes the connection, keeping
 the session so that QoS 1 / QoS 2 messages in flight are resent.
@@ -419,7 +419,7 @@ the client returns. An error in an event listener is different: the client does 
 
 | Error (`ClientErrors.*`)  | Rejected by                                                        | When                                                                                                                                                         |
 | ------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ConnectTimeout`          | `connect()`                                                        | CONNACK is not received within `connectTimeoutMS`.                                                                                                           |
+| `ConnectTimeoutError`     | `connect()`                                                        | CONNACK is not received within `connectTimeoutMS`.                                                                                                           |
 | `InvalidPacketBeforeConnackError` | `connect()`                                                | A packet that the client cannot accept is received before CONNACK, e.g. a malformed CONNACK, or a PUBLISH, which the broker must not send before CONNACK. The client closes the connection without sending DISCONNECT; `err.reasonCode` tells why, e.g. 0x81 (Malformed Packet). |
 | `StateIsNotOfflineError`  | `connect()`                                                        | The client is already connected or connecting.                                                                                                               |
 | `StateIsNotOnlineError`   | `publish()`, `subscribe()`, `unsubscribe()`                        | The client is not connected.                                                                                                                                 |
@@ -431,13 +431,13 @@ the client returns. An error in an event listener is different: the client does 
 | `NotSupportedByBrokerError` | `publish()`, `subscribe()` | The broker said in CONNACK (MQTT 5.0) that it does not support what the call asks for; nothing is sent. Catch it to handle all of the following. `QoSNotSupportedError`: a QoS above the Maximum QoS (`err.maximumQoS` is the highest the broker accepts). `RetainNotSupportedError`: `retain: true`. `WildcardSubscriptionsNotSupportedError`, `SharedSubscriptionsNotSupportedError` and `SubscriptionIdentifiersNotSupportedError`: a topic filter with `+` / `#`, a `$share/...` topic filter, or a `subscriptionIdentifier`. |
 | `SessionLostError`        | `publish()` (QoS 1 and 2)                                          | The broker did not keep the session when reconnecting. The message may or may not have reached the broker.                                                   |
 | `PacketIdsExhaustedError` | `publish()` (QoS 1 and 2), `subscribe()`, `unsubscribe()`          | All the packet IDs (1 to 65535) are in use by requests that have not completed; nothing is sent. Call again after some of them have completed.               |
-| `ConnectionClosed`        | `connect()`, `subscribe()`, `unsubscribe()`                        | The connection is closed before CONNACK / SUBACK / UNSUBACK. For SUBACK / UNSUBACK, the broker may or may not have processed the request.                    |
+| `ConnectionClosedError`   | `connect()`, `subscribe()`, `unsubscribe()`                        | The connection is closed before CONNACK / SUBACK / UNSUBACK. For SUBACK / UNSUBACK, the broker may or may not have processed the request.                    |
 | `SendPacketError`         | `auth()`                                                           | The client is not connected.                                                                                                                                 |
 | `UnsupportedByProtocolVersionError` | `auth()`                                                 | The client uses MQTT 3.1.1, which has no AUTH; nothing is sent.                                                                                              |
 
 Properties are checked only for MQTT 5.0, because MQTT 3.1.1 packets do not carry them. `MqttClient.connect()` also rejects with the errors of opening the
 connection, e.g. `Deno.errors.ConnectionRefused` when the broker is not running, or `Deno.errors.InvalidData` when the certificate of the broker is not
-trusted; `WebSocketMqttClient.connect()` rejects with `ConnectionClosed` then. When `connect()` rejects, or resolves with a CONNACK that refuses the
+trusted; `WebSocketMqttClient.connect()` rejects with `ConnectionClosedError` then. When `connect()` rejects, or resolves with a CONNACK that refuses the
 connection, the client has closed the connection and is offline again, so it can be called again right away.
 
 All the errors above extend `ClientErrors.MqttClientError`, and so do the other error classes of this library, e.g.
@@ -459,7 +459,7 @@ try {
     console.error(`the broker refused the connection: ${connack.reasonCode}`);
   }
 } catch (err) {
-  if (err instanceof ClientErrors.ConnectTimeout) {
+  if (err instanceof ClientErrors.ConnectTimeoutError) {
     console.error('no CONNACK within connectTimeoutMS');
   } else if (err instanceof Deno.errors.ConnectionRefused) {
     console.error('the broker is not running');
@@ -526,7 +526,7 @@ try {
 } catch (err) {
   if (err instanceof ClientErrors.InvalidTopicFilterError) {
     console.error(err.message); // e.g. 'logs/#/error'
-  } else if (err instanceof ClientErrors.ConnectionClosed) {
+  } else if (err instanceof ClientErrors.ConnectionClosedError) {
     console.error('closed before SUBACK / UNSUBACK: the broker may or may not have processed the request');
   } else {
     throw err;
@@ -724,9 +724,9 @@ await connecting;
 
 MQTT 5.0 only.
 
-- `topicAliasMaximumAboutSend`: when set, topic aliases are assigned to outgoing PUBLISH packets automatically, up to the smaller of this value and the broker's
+- `outgoingTopicAliasMaximum`: when set, topic aliases are assigned to outgoing PUBLISH packets automatically, up to the smaller of this value and the broker's
   Topic Alias Maximum. If the broker's CONNACK has no Topic Alias Maximum (or it is 0), no topic aliases are sent.
-- `topicAliasMaximumAboutReceive`: when set, it is sent to the broker as the Topic Alias Maximum property of CONNECT, and topic aliases in incoming PUBLISH
+- `incomingTopicAliasMaximum`: when set, it is sent to the broker as the Topic Alias Maximum property of CONNECT, and topic aliases in incoming PUBLISH
   packets are resolved automatically. A `topicAliasMaximum` in the `properties` of `connect()` is sent in the same way, unless this option is set.
 
 The broker must not send a topic alias that is 0 or greater than the Topic Alias Maximum of CONNECT (when it was not sent, any topic alias), nor an empty

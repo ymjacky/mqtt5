@@ -24,7 +24,7 @@ Deno.test({ name: '@receive topic alias', only: false }, async (context) => {
           clean: true,
           connectTimeoutMS: 10000,
           keepAlive: 10,
-          topicAliasMaximumAboutReceive: 3,
+          incomingTopicAliasMaximum: 3,
         });
 
         broker.on('connect', (event) => {
@@ -117,7 +117,7 @@ Deno.test({ name: '@receive topic alias', only: false }, async (context) => {
           clean: true,
           connectTimeoutMS: 10000,
           keepAlive: 10,
-          topicAliasMaximumAboutReceive: 3,
+          incomingTopicAliasMaximum: 3,
         });
 
         broker.on('connect', (event) => {
@@ -278,7 +278,7 @@ Deno.test({ name: '@receive topic alias that is not valid', only: false }, async
     'a Topic Alias that has not been set, with an empty Topic Name: not delivered, no PUBACK, and DISCONNECT with Protocol Error',
     async () => {
       const broker = new TestBroker();
-      const client = new MqttClient({ clientId: 'cid', logger, topicAliasMaximumAboutReceive: 3 });
+      const client = new MqttClient({ clientId: 'cid', logger, incomingTopicAliasMaximum: 3 });
       try {
         broker.listen();
         const recorded = record(client, broker);
@@ -301,7 +301,7 @@ Deno.test({ name: '@receive topic alias that is not valid', only: false }, async
 
   await context.step('a Topic Alias set on the previous connection is not set on the next one [MQTT-3.3.2-7]', async () => {
     const broker = new TestBroker();
-    const client = new MqttClient({ clientId: 'cid', logger, topicAliasMaximumAboutReceive: 3 });
+    const client = new MqttClient({ clientId: 'cid', logger, incomingTopicAliasMaximum: 3 });
     try {
       broker.listen();
       const recorded = record(client, broker);
@@ -328,7 +328,7 @@ Deno.test({ name: '@receive topic alias that is not valid', only: false }, async
     'a Topic Alias greater than the Topic Alias Maximum: not delivered, no PUBACK, and DISCONNECT with Topic Alias invalid',
     async () => {
       const broker = new TestBroker();
-      const client = new MqttClient({ clientId: 'cid', logger, topicAliasMaximumAboutReceive: 3 });
+      const client = new MqttClient({ clientId: 'cid', logger, incomingTopicAliasMaximum: 3 });
       try {
         broker.listen();
         const recorded = record(client, broker);
@@ -353,7 +353,7 @@ Deno.test({ name: '@receive topic alias that is not valid', only: false }, async
 
   await context.step('a Topic Alias of 0: DISCONNECT with Topic Alias invalid [MQTT-3.3.2-8]', async () => {
     const broker = new TestBroker();
-    const client = new MqttClient({ clientId: 'cid', logger, topicAliasMaximumAboutReceive: 3 });
+    const client = new MqttClient({ clientId: 'cid', logger, incomingTopicAliasMaximum: 3 });
     try {
       broker.listen();
       const recorded = record(client, broker);
@@ -372,8 +372,8 @@ Deno.test({ name: '@receive topic alias that is not valid', only: false }, async
 
   for (
     const [name, options] of [
-      ['topicAliasMaximumAboutReceive is not set', {}],
-      ['topicAliasMaximumAboutReceive is 0', { topicAliasMaximumAboutReceive: 0 }],
+      ['incomingTopicAliasMaximum is not set', {}],
+      ['incomingTopicAliasMaximum is 0', { incomingTopicAliasMaximum: 0 }],
     ] as const
   ) {
     await context.step(`no Topic Alias Maximum is sent when ${name}: any Topic Alias is invalid [MQTT-3.1.2-27]`, async () => {
@@ -423,7 +423,7 @@ Deno.test({ name: '@receive topic alias that is not valid', only: false }, async
 
   await context.step('WebSocket: a Topic Alias that has not been set, with an empty Topic Name: DISCONNECT with Protocol Error', async () => {
     const broker = new TestWsBroker();
-    const client = new WebSocketMqttClient({ clientId: 'cid', url: new URL('ws://127.0.0.1:3000/'), logger, topicAliasMaximumAboutReceive: 3 });
+    const client = new WebSocketMqttClient({ clientId: 'cid', url: new URL('ws://127.0.0.1:3000/'), logger, incomingTopicAliasMaximum: 3 });
     try {
       broker.listen();
       const recorded = record(client, broker);

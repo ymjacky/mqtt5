@@ -200,7 +200,7 @@
  *   }
  * } catch (err) {
  *   // A call rejects when the client cannot carry it out.
- *   if (err instanceof ClientErrors.ConnectTimeout) {
+ *   if (err instanceof ClientErrors.ConnectTimeoutError) {
  *     console.error('no CONNACK within connectTimeoutMS');
  *   } else if (err instanceof Deno.errors.ConnectionRefused) {
  *     console.error('the broker is not running');

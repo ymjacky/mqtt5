@@ -174,7 +174,7 @@ Deno.test({ name: '@connection state ws: disconnect() while connecting', only: f
 
         // Not after connectTimeoutMS, and not rejected with the error of connect().
         await settleWithin(client.disconnect({ force: true }), 'disconnect({ force: true })', 500);
-        await assertRejects(() => settleWithin(connecting, 'connect()'), ClientErrors.ConnectionClosed);
+        await assertRejects(() => settleWithin(connecting, 'connect()'), ClientErrors.ConnectionClosedError);
         await assertRejects(() => client.publish('topicA', 'x'), ClientErrors.StateIsNotOnlineError);
       } finally {
         await client.disconnect({ force: true });
@@ -188,7 +188,7 @@ Deno.test({ name: '@connection state ws: disconnect() while connecting', only: f
 // of the WebSocket closing handshake.
 Deno.test({ name: '@connection state ws: a peer that does not answer', only: false }, async (context) => {
   await context.step(
-    'connect() rejects with ConnectTimeout when CONNACK is not received, and the client can connect again',
+    'connect() rejects with ConnectTimeoutError when CONNACK is not received, and the client can connect again',
     async () => {
       const server = new RawServer({ port: 3997 });
       const client = new WebSocketMqttClient({ url: new URL('ws://127.0.0.1:3997/'), clientId: 'cid', logger: logger, connectTimeoutMS: 200 });
@@ -204,7 +204,7 @@ Deno.test({ name: '@connection state ws: a peer that does not answer', only: fal
         await waitUntil(() => first.received.length > handshakeLength, 'CONNECT');
         // do not reply CONNACK
 
-        await assertRejects(() => settleWithin(connecting, 'connect()', 2000), ClientErrors.ConnectTimeout);
+        await assertRejects(() => settleWithin(connecting, 'connect()', 2000), ClientErrors.ConnectTimeoutError);
         assertEquals(closedCount, 1);
 
         // The client is offline: it can connect again right away, while the first connection is still open.

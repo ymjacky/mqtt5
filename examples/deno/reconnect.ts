@@ -19,8 +19,8 @@ function sleep(ms: number): Promise<void> {
  * `connectTimeoutMS`, the connection was closed before CONNACK, or it could not be opened (e.g. the broker is not running).
  */
 function isRetryable(err: unknown): boolean {
-  return err instanceof ClientErrors.ConnectTimeout ||
-    err instanceof ClientErrors.ConnectionClosed || // closed by the broker before CONNACK
+  return err instanceof ClientErrors.ConnectTimeoutError ||
+    err instanceof ClientErrors.ConnectionClosedError || // closed by the broker before CONNACK
     err instanceof Deno.errors.ConnectionRefused ||
     err instanceof Deno.errors.ConnectionReset ||
     err instanceof Deno.errors.ConnectionAborted ||
