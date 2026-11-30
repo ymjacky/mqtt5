@@ -362,6 +362,26 @@ Deno.test('validateConnect does not check the properties in MQTT 3.1.1: they are
   assertThrows(() => validateConnect({ will: { topic: 'a', payload: new Uint8Array(65_536) } }, V3), InvalidArgumentError, 'will.payload');
 });
 
+Deno.test('validateConnect accepts a will of null, which stops sending the kept will message', () => {
+  validateConnect({ will: null }, V5);
+  validateConnect({ will: null }, V3);
+  validateConnect({ will: undefined }, V5);
+});
+
+Deno.test('validateConnect rejects a will that is neither an object nor null', () => {
+  // What JavaScript callers may pass.
+  for (const will of [false, true, 0, 'status', [{ topic: 'a' }]]) {
+    for (const protocolVersion of [V5, V3]) {
+      assertThrows(
+        () => validateConnect({ will: will as unknown as { topic: string } }, protocolVersion),
+        InvalidArgumentError,
+        `will must be an object, or null to send no will message (got ${String(will)})`,
+        String(will),
+      );
+    }
+  }
+});
+
 Deno.test('validateConnect accepts a string will payload that is sent as its UTF-8 bytes', () => {
   // Binary Data: U+0000 is allowed, and the limit is 65,535 bytes in UTF-8.
   for (const payload of ['', 'offline', 'a\u0000b', '\u{FEFF}\u{1F600}', 'a'.repeat(65_535), 'あ'.repeat(21_845)]) {

@@ -170,8 +170,8 @@ const connack = await client.connect({
 console.log(connack.sessionPresent);
 ```
 
-The client keeps `properties`: a later `connect()` without them, e.g. to reconnect, sends them again. `clean` applies to its call only: a `connect()` without it
-uses the `clean` option of the client.
+The client keeps `properties` and `will`: a later `connect()` without them, e.g. to reconnect, sends them again. `will: null` stops sending the will message.
+`clean` applies to its call only: a `connect()` without it uses the `clean` option of the client.
 
 `maximumPacketSize` (MQTT 5.0) limits the size of the packets the broker sends. If the broker sends a larger one, the client does not receive it: it
 sends DISCONNECT with the Reason Code 0x95 (Packet too large), as soon as the fixed header tells the size of the packet, and the connection is closed.

@@ -568,7 +568,8 @@ export function validateClientOptions(options: ClientOptions | undefined, protoc
 
 /**
  * Checks the options of connect(): the CONNECT properties and the Will.
- * The Will Topic is a Topic Name, the Will QoS is 0, 1 or 2 and the Will Payload is Binary Data (see {@link validateBinaryData}).
+ * The Will is an object, or null for no Will. The Will Topic is a Topic Name, the Will QoS is 0, 1 or 2 and the Will Payload
+ * is Binary Data (see {@link validateBinaryData}).
  * @throws {InvalidTopicNameError}
  * @throws {InvalidArgumentError}
  * @throws {InvalidPropertyError}
@@ -580,8 +581,12 @@ export function validateConnect(options: ConnectOptions | undefined, protocolVer
   }
 
   const will = options?.will;
-  if (!will) {
+  if (will === undefined || will === null) {
     return;
+  }
+  // Another value, e.g. `false` from JavaScript, is neither a will message nor null, which stops sending the kept one.
+  if (typeof will !== 'object' || Array.isArray(will)) {
+    throw new InvalidArgumentError(`will must be an object, or null to send no will message (got ${String(will)})`);
   }
   validateTopicName(will.topic, 'will.topic');
   if (typeof will.qos !== 'undefined') {

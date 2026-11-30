@@ -752,6 +752,110 @@ Deno.test({ name: '@connect options kept for later calls', only: false }, async 
       }
     },
   );
+
+  await context.step(
+    'the will is kept: a later connect() without it sends it again, and will: null stops sending it',
+    async () => {
+      const { broker, received } = startBroker();
+      try {
+        for (const protocolVersion of [Mqtt.ProtocolVersion.MqttV5, Mqtt.ProtocolVersion.MqttV3_1_1]) {
+          const client = new MqttClient({ clientId: 'cid', protocolVersion, logger });
+          const calls: (ClientTypes.ConnectOptions | undefined)[] = [
+            { will: { topic: 'status', payload: 'offline', qos: Mqtt.QoS.AtLeastOnce, retain: true } },
+            undefined, // reconnect: the same will
+            { clean: true }, // without `will`: the same will
+            { will: { topic: 'other', payload: 'gone' } },
+            { will: null },
+            undefined, // still none
+          ];
+          for (const options of calls) {
+            await client.connect(options);
+            await client.disconnect();
+          }
+        }
+        const status = { topic: 'status', payload: new TextEncoder().encode('offline'), qos: Mqtt.QoS.AtLeastOnce, retain: true };
+        const other = { topic: 'other', payload: new TextEncoder().encode('gone'), qos: Mqtt.QoS.AtMostOnce, retain: false };
+        const expected = [status, status, status, other, undefined, undefined];
+        assertEquals(
+          received.map((packet) => packet.will && { topic: packet.will.topic, payload: packet.will.payload, qos: packet.will.qos, retain: packet.will.retain }),
+          [...expected, ...expected],
+        );
+      } finally {
+        await broker.destroy();
+      }
+    },
+  );
+
+  await context.step(
+    'the client keeps a copy of the will: changing the objects after connect() does not change what is sent',
+    async () => {
+      const { broker, received } = startBroker();
+      try {
+        const payload = new Uint8Array([0x6F, 0x66, 0x66]);
+        const correlationData = new Uint8Array([0x01, 0x02]);
+        const userProperty = { key: 'k', val: 'v' };
+        const userProperties = [userProperty];
+        const will = { topic: 'status', payload, properties: { correlationData, userProperties, willDelayInterval: 10 } };
+        const client = new MqttClient({ clientId: 'cid', logger });
+        await client.connect({ will });
+        await client.disconnect();
+
+        will.topic = 'changed';
+        will.properties.willDelayInterval = 20;
+        payload.fill(0x41);
+        correlationData.fill(0x42);
+        userProperty.val = 'changed';
+        userProperties.push({ key: 'k2', val: 'v2' });
+        await client.connect();
+        await client.disconnect();
+
+        assertEquals(received.length, 2);
+        for (const packet of received) {
+          assertEquals(packet.will?.topic, 'status');
+          assertEquals(packet.will?.payload, new Uint8Array([0x6F, 0x66, 0x66]));
+          assertEquals(packet.will?.properties, {
+            correlationData: new Uint8Array([0x01, 0x02]),
+            userProperties: [{ key: 'k', val: 'v' }],
+            willDelayInterval: 10,
+          });
+        }
+      } finally {
+        await broker.destroy();
+      }
+    },
+  );
+
+  await context.step(
+    'a rejected connect() does not change the kept will and properties',
+    async () => {
+      const { broker, received } = startBroker();
+      try {
+        const client = new MqttClient({ clientId: 'cid', logger });
+        await client.connect({ properties: { sessionExpiryInterval: 300 }, will: { topic: 'status', payload: 'offline' } });
+        await client.disconnect();
+
+        const rejected: [ClientTypes.ConnectOptions, new (message: string) => Error, string][] = [
+          [{ properties: { sessionExpiryInterval: 60 }, will: { topic: 'a/+' } }, ClientErrors.InvalidTopicNameError, 'will.topic'],
+          [{ properties: { sessionExpiryInterval: 60 }, will: false as unknown as null }, ClientErrors.InvalidArgumentError, 'will must be an object'],
+          [{ properties: { receiveMaximum: 0 }, will: null }, ClientErrors.InvalidPropertyError, 'properties.receiveMaximum'],
+        ];
+        for (const [options, errorClass, message] of rejected) {
+          await assertRejects(() => client.connect(options), errorClass, message);
+        }
+        await client.connect();
+        await client.disconnect();
+
+        const [, reconnect] = received;
+        assertEquals(received.length, 2);
+        assertExists(reconnect);
+        assertEquals(reconnect.properties, { sessionExpiryInterval: 300 });
+        assertEquals(reconnect.will?.topic, 'status');
+        assertEquals(reconnect.will?.payload, new TextEncoder().encode('offline'));
+      } finally {
+        await broker.destroy();
+      }
+    },
+  );
 }); // @connect options kept for later calls
 
 Deno.test({ name: '@connect failure leaves the client offline', only: false }, async (context) => {

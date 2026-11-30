@@ -126,7 +126,11 @@ export type ConnectOptions = {
    * reconnecting with `connect()`.
    */
   properties?: MqttProperties.ConnectProperties;
-  /** Will message, published by the broker when the connection is closed without a DISCONNECT. */
+  /**
+   * Will message, published by the broker when the connection is closed without a DISCONNECT. It is kept, like `properties`:
+   * a later connect() without `will` sends it again, e.g. when reconnecting with `connect()`. `null` sends no will message,
+   * and stops sending the kept one. The client keeps a copy: changing the object after connect() does not change what is sent.
+   */
   will?: {
     /** Retain flag of the will message. */
     retain?: boolean;
@@ -141,7 +145,7 @@ export type ConnectOptions = {
     payload?: string | Uint8Array;
     /** MQTT 5.0 will properties. */
     properties?: MqttProperties.WillProperties;
-  };
+  } | null;
 };
 
 /** Options for {@link MqttClient.publish} / {@link WebSocketMqttClient.publish}. */
