@@ -220,6 +220,34 @@ Deno.test('validatePublish accepts any other string payload, and does not check 
   }
   // A Uint8Array may be any bytes, also the encoding of a surrogate, which is not UTF-8.
   validatePublish('a', new Uint8Array([0xED, 0xA0, 0x80, 0xFF, 0x00]), 0, false, undefined, V5);
+  // A subclass of Uint8Array, such as Buffer, is a Uint8Array.
+  class Bytes extends Uint8Array {}
+  validatePublish('a', new Bytes([0x01]), 0, false, undefined, V5);
+});
+
+Deno.test('validatePublish rejects a payload that is not a string or a Uint8Array', () => {
+  // What JavaScript callers may pass. It would be sent as other bytes: 42 as 42 zero bytes, an object as an empty payload.
+  const payloads: unknown[] = [
+    42,
+    { temperature: 23.5 },
+    null,
+    undefined,
+    true,
+    [1, 2, 3],
+    new ArrayBuffer(2),
+    new DataView(new ArrayBuffer(2)),
+    new Uint16Array([1]),
+  ];
+  for (const payload of payloads) {
+    for (const protocolVersion of [V5, V3]) {
+      assertThrows(
+        () => validatePublish('a', payload as string, 0, false, undefined, protocolVersion),
+        InvalidArgumentError,
+        'payload must be a string or a Uint8Array',
+        String(payload),
+      );
+    }
+  }
 });
 
 Deno.test('validatePublish does not check the properties in MQTT 3.1.1: they are not sent', () => {

@@ -578,8 +578,8 @@ export abstract class BaseMqttClient {
    * @returns the result of the publish flow ({@link ClientTypes.PublishResult}): its `reasonCode` is 0x80 (128) or more on failure.
    * @throws {StateIsNotOnlineError} if the client is not connected.
    * @throws {InvalidTopicNameError} if `topic` or the Response Topic is not a valid Topic Name. Nothing is sent.
-   * @throws {InvalidArgumentError} if a string payload contains a lone surrogate, which UTF-8 cannot encode, the QoS is not
-   * 0, 1 or 2, or `dup` is true with QoS 0. Also if `options` is not an object, or a fourth argument is given:
+   * @throws {InvalidArgumentError} if the payload is not a string or a Uint8Array, or is a string with a lone surrogate,
+   * which UTF-8 cannot encode, the QoS is not 0, 1 or 2, or `dup` is true with QoS 0. Also if `options` is not an object, or a fourth argument is given:
    * the properties are `options.properties` since 0.3.0. Nothing is sent.
    * @throws {QoSNotSupportedError} if the QoS is higher than the Maximum QoS of the broker (CONNACK). Nothing is sent.
    * @throws {RetainNotSupportedError} if `retain` is true and the broker does not support retained messages. Nothing is sent.

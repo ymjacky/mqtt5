@@ -290,6 +290,10 @@ export function validatePublish(
     // A Uint8Array is sent as it is: a payload may be any bytes. A string is encoded as UTF-8, which cannot encode a lone
     // surrogate: TextEncoder would send U+FFFD in its place, so the subscribers would not get the string that was given.
     validateNoLoneSurrogate(payload, 'payload');
+  } else if (!(payload instanceof Uint8Array)) {
+    // Another value, e.g. from JavaScript, would be copied with new Uint8Array() and sent as other bytes: a number as that
+    // many zero bytes, an object as an empty payload.
+    throw new InvalidArgumentError('payload must be a string or a Uint8Array');
   }
   validateZeroToTwo(qos, 'qos');
   if (dup && qos === Mqtt.QoS.AtMostOnce) {
