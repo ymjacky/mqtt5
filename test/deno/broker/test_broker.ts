@@ -51,7 +51,7 @@ async function readPacketBytes(
   while (!(receiveBytes = frameBuffer.takePacket())) {
     const { done, value } = await reader.read();
     if (done) {
-      throw new ClientErrors.ConnectionClosed();
+      throw new ClientErrors.ConnectionClosedError();
     }
     frameBuffer.append(value);
   }
@@ -202,7 +202,7 @@ export class TestBroker extends EventTarget {
         this.dispatchEvent(new CustomEvent(packet.type, { detail: packet }));
       }
     } catch (e) {
-      if (e instanceof ClientErrors.ConnectionClosed) {
+      if (e instanceof ClientErrors.ConnectionClosedError) {
         this.dispatchEvent(
           createCustomEvent('closed', {}),
         );

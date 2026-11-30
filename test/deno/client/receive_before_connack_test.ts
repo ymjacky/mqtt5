@@ -36,7 +36,7 @@ async function settleWithin<T>(promise: Promise<T>, label: string, ms: number): 
   }
 }
 
-// Longer than the time the tests wait for connect(): a rejection with ConnectTimeout would come too late.
+// Longer than the time the tests wait for connect(): a rejection with ConnectTimeoutError would come too late.
 const connectTimeoutMS = 5000;
 
 /** The error with which connect() rejects. Fails if connect() resolves, or does not settle soon. */
@@ -367,7 +367,7 @@ Deno.test({ name: '@receive before CONNACK: a packet that the broker must not se
   });
 
   await context.step(
-    'MQTT 5.0: on a DISCONNECT, the client emits `disconnect` and closes the connection, and connect() rejects with ConnectionClosed',
+    'MQTT 5.0: on a DISCONNECT, the client emits `disconnect` and closes the connection, and connect() rejects with ConnectionClosedError',
     async () => {
       const broker = new TestBroker();
       const client = new MqttClient({ clientId: 'cid', logger, connectTimeoutMS });
@@ -381,7 +381,7 @@ Deno.test({ name: '@receive before CONNACK: a packet that the broker must not se
         answerFirstConnect(broker, new Uint8Array(bytesOf({ type: 'disconnect', reasonCode: Mqtt.ReasonCode.ServerBusy })));
 
         const error = await connectError(client.connect());
-        assert(error instanceof ClientErrors.ConnectionClosed, String(error));
+        assert(error instanceof ClientErrors.ConnectionClosedError, String(error));
         assertEquals(disconnectEvents, [Mqtt.ReasonCode.ServerBusy]);
         await waitFor(() => recorded.brokerSawClose, 'the close');
         assertEquals(recorded.disconnects, []);

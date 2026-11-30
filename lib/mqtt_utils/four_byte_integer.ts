@@ -6,7 +6,7 @@ export const maxFourByteInteger = 0xFFFF_FFFF;
 
 export function numToFourByteInteger(num: number): Uint8Array {
   if (num > maxFourByteInteger) {
-    throw new UtilsError.NumIsOutOfRange();
+    throw new UtilsError.NumIsOutOfRangeError();
   }
 
   return Uint8Array.from(

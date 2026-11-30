@@ -695,7 +695,7 @@ Deno.test({ name: '@resend from MemoryStore', only: false }, async (context) => 
           clean: false,
           connectTimeoutMS: 10000,
           keepAlive: 3,
-          topicAliasMaximumAboutSend: 3,
+          outgoingTopicAliasMaximum: 3,
         });
 
         broker.on('connect', (event) => {

@@ -89,7 +89,7 @@
  *   await client.connect();
  *   await client.subscribe('sensors/+/temperature', { qos: Mqtt.QoS.AtLeastOnce });
  * } catch (err) {
- *   if (err instanceof ClientErrors.ConnectTimeout || err instanceof ClientErrors.ConnectionClosed) {
+ *   if (err instanceof ClientErrors.ConnectTimeoutError || err instanceof ClientErrors.ConnectionClosedError) {
  *     console.error('could not connect to the broker');
  *   } else {
  *     throw err;

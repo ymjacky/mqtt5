@@ -153,7 +153,7 @@ Deno.test({ name: '@reconnect', only: false }, async (context) => {
             timer = setTimeout(() => resolve(['timeout']), 3000);
           });
           for (const result of await Promise.race([results, timeout])) {
-            assertInstanceOf(result, ClientErrors.ConnectionClosed);
+            assertInstanceOf(result, ClientErrors.ConnectionClosedError);
           }
 
           // the packet IDs are released

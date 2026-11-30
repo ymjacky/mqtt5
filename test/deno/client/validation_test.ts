@@ -353,7 +353,7 @@ Deno.test('validateClientOptions accepts integers from 0 to 65535', () => {
   validateClientOptions(undefined, V5);
   validateClientOptions({}, V5);
   for (const value of [0, 1, 65_535]) {
-    validateClientOptions({ keepAlive: value, topicAliasMaximumAboutSend: value, topicAliasMaximumAboutReceive: value }, V5);
+    validateClientOptions({ keepAlive: value, outgoingTopicAliasMaximum: value, incomingTopicAliasMaximum: value }, V5);
     validateClientOptions({ keepAlive: value }, V3);
   }
 });
@@ -374,22 +374,22 @@ Deno.test('validateClientOptions rejects a keepAlive that is not an integer from
 Deno.test('validateClientOptions rejects topic alias maximums that are not integers from 0 to 65535 (MQTT 5.0)', () => {
   for (const value of notTwoByteIntegers) {
     assertThrows(
-      () => validateClientOptions({ topicAliasMaximumAboutSend: value }, V5),
+      () => validateClientOptions({ outgoingTopicAliasMaximum: value }, V5),
       InvalidArgumentError,
-      'topicAliasMaximumAboutSend must be an integer from 0 to 65535',
+      'outgoingTopicAliasMaximum must be an integer from 0 to 65535',
       `${value}`,
     );
     assertThrows(
-      () => validateClientOptions({ topicAliasMaximumAboutReceive: value }, V5),
+      () => validateClientOptions({ incomingTopicAliasMaximum: value }, V5),
       InvalidArgumentError,
-      'topicAliasMaximumAboutReceive must be an integer from 0 to 65535',
+      'incomingTopicAliasMaximum must be an integer from 0 to 65535',
       `${value}`,
     );
   }
 });
 
 Deno.test('validateClientOptions does not check the topic alias maximums in MQTT 3.1.1: they are not used', () => {
-  validateClientOptions({ topicAliasMaximumAboutSend: -1, topicAliasMaximumAboutReceive: 70_000 }, V3);
+  validateClientOptions({ outgoingTopicAliasMaximum: -1, incomingTopicAliasMaximum: 70_000 }, V3);
 });
 
 Deno.test('validateClientOptions accepts a clientId and a username that are valid UTF-8 Encoded Strings', () => {

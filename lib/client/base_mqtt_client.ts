@@ -6,8 +6,8 @@ import { Session } from './session.ts';
 import { TopicAliasManager } from './topic_alias.ts';
 import type * as ClientTypes from './client_types.ts';
 import {
-  ConnectionClosed,
-  ConnectTimeout,
+  ConnectionClosedError,
+  ConnectTimeoutError,
   InvalidArgumentError,
   InvalidPacketBeforeConnackError,
   MalformedPacketError,
@@ -67,7 +67,7 @@ type Connection = {
    * has been updated, and otherwise settles when the connection is closed (detectClosed()).
    */
   connect?: Deferred<ConnackPacket>;
-  /** Why the pending connect() fails when the connection is closed. ConnectionClosed if not set. */
+  /** Why the pending connect() fails when the connection is closed. ConnectionClosedError if not set. */
   connectFailure?: Error;
   /** The disconnect() in progress: it settles when the connection is closed, or when DISCONNECT cannot be sent. */
   disconnect?: Deferred<void>;
@@ -225,9 +225,9 @@ export abstract class BaseMqttClient {
    */
   protected eventTarget: EventTarget;
   #pingrespTimeoutMs: number;
-  #topicAliasMaximumAboutSend?: number;
+  #outgoingTopicAliasMaximum?: number;
   #topicAliasManagerAboutSend?: TopicAliasManager;
-  #topicAliasMaximumAboutReceive?: number;
+  #incomingTopicAliasMaximum?: number;
   #topicAliasMapAboutReceive: Map<number, string>;
   // Maximum Packet Size of the broker (CONNACK) for the current connection. No limit if undefined.
   #maximumPacketSizeAboutSend?: number;
@@ -239,7 +239,7 @@ export abstract class BaseMqttClient {
   /**
    * Creates a client. Use {@link MqttClient} or {@link WebSocketMqttClient}.
    * @throws {InvalidArgumentError} if `protocolVersion` is not `Mqtt.ProtocolVersion.MqttV5` or
-   * `Mqtt.ProtocolVersion.MqttV3_1_1`, if `keepAlive`, `topicAliasMaximumAboutSend` or `topicAliasMaximumAboutReceive`
+   * `Mqtt.ProtocolVersion.MqttV3_1_1`, if `keepAlive`, `outgoingTopicAliasMaximum` or `incomingTopicAliasMaximum`
    * is not an integer from 0 to 65,535, if
    * `clientId` or `username` is longer than 65,535 bytes in UTF-8 or contains U+0000 or a lone surrogate, if `password` is
    * longer than 65,535 bytes or a string with a lone surrogate, or if the `outgoingStore` cannot be used with the `clientId`.
@@ -280,12 +280,12 @@ export abstract class BaseMqttClient {
     this.eventTarget = new EventTarget();
     this.#pingrespTimeoutMs = positiveOrDefault(options?.pingrespTimeoutMS, defaultPingrespTimeout);
 
-    if (this.protocolVersion === Mqtt.ProtocolVersion.MqttV5 && options?.topicAliasMaximumAboutSend) {
-      this.#topicAliasMaximumAboutSend = options.topicAliasMaximumAboutSend;
+    if (this.protocolVersion === Mqtt.ProtocolVersion.MqttV5 && options?.outgoingTopicAliasMaximum) {
+      this.#outgoingTopicAliasMaximum = options.outgoingTopicAliasMaximum;
     }
 
-    if (this.protocolVersion === Mqtt.ProtocolVersion.MqttV5 && options?.topicAliasMaximumAboutReceive) {
-      this.#topicAliasMaximumAboutReceive = options.topicAliasMaximumAboutReceive;
+    if (this.protocolVersion === Mqtt.ProtocolVersion.MqttV5 && options?.incomingTopicAliasMaximum) {
+      this.#incomingTopicAliasMaximum = options.incomingTopicAliasMaximum;
     }
     this.#topicAliasMapAboutReceive = new Map<number, string>();
   }
@@ -402,11 +402,11 @@ export abstract class BaseMqttClient {
    * @throws {PacketTooLargeError} if CONNECT is larger than MQTT allows. No connection is opened.
    * @throws {MqttPacketSerializeError} if CONNECT cannot be encoded, e.g. a property that is not one of CONNECT, which connect()
    * does not check, has a value that MQTT cannot send, such as an `assignedClientIdentifier` with U+0000. No connection is opened.
-   * @throws {ConnectTimeout} if CONNACK is not received within `connectTimeoutMS`, including the time to open the connection.
+   * @throws {ConnectTimeoutError} if CONNACK is not received within `connectTimeoutMS`, including the time to open the connection.
    * @throws {InvalidPacketBeforeConnackError} if a packet that the client cannot accept is received before CONNACK, e.g. a
    * malformed CONNACK, or a PUBLISH, which the broker must not send before CONNACK. The client closes the connection
    * without sending DISCONNECT.
-   * @throws {ConnectionClosed} if the connection is closed before CONNACK is received, e.g. by `disconnect({ force: true })`.
+   * @throws {ConnectionClosedError} if the connection is closed before CONNACK is received, e.g. by `disconnect({ force: true })`.
    * `WebSocketMqttClient` also rejects with it when the connection cannot be opened.
    * @throws {Error} `MqttClient`: the error of opening the connection, e.g. `Deno.errors.ConnectionRefused` when the broker is not running,
    * or `Deno.errors.InvalidData` when the certificate of the broker is not trusted (`mqtts:`).
@@ -476,9 +476,9 @@ export abstract class BaseMqttClient {
     const clean = options?.clean ?? this.#clean;
     // The properties are saved for reconnect.
     let connectProperties = options?.properties ?? this.#connectProperties;
-    if (this.#topicAliasMaximumAboutReceive) {
+    if (this.#incomingTopicAliasMaximum) {
       // Tell the broker that you can receive topic alias
-      connectProperties = { ...connectProperties, topicAliasMaximum: this.#topicAliasMaximumAboutReceive };
+      connectProperties = { ...connectProperties, topicAliasMaximum: this.#incomingTopicAliasMaximum };
     }
 
     const connectPacket: AnyPacket = {
@@ -822,7 +822,7 @@ export abstract class BaseMqttClient {
    * @throws {SubscriptionIdentifiersNotSupportedError} if a Subscription Identifier is set and the broker does not support them. Nothing is sent.
    * @throws {PacketTooLargeError} if SUBSCRIBE is larger than the Maximum Packet Size of the broker or than MQTT allows. Nothing is sent.
    * @throws {PacketIdsExhaustedError} if all the packet IDs are in use by requests that have not completed. Nothing is sent.
-   * @throws {ConnectionClosed} if the connection is closed before SUBACK is received.
+   * @throws {ConnectionClosedError} if the connection is closed before SUBACK is received.
    * @example
    * ```ts
    * import { Mqtt, MqttClient } from '@ymjacky/mqtt5';
@@ -914,7 +914,7 @@ export abstract class BaseMqttClient {
    * @throws {InvalidPropertyError} if a property is invalid. Nothing is sent.
    * @throws {PacketTooLargeError} if UNSUBSCRIBE is larger than the Maximum Packet Size of the broker or than MQTT allows. Nothing is sent.
    * @throws {PacketIdsExhaustedError} if all the packet IDs are in use by requests that have not completed. Nothing is sent.
-   * @throws {ConnectionClosed} if the connection is closed before UNSUBACK is received.
+   * @throws {ConnectionClosedError} if the connection is closed before UNSUBACK is received.
    * @example
    * ```ts
    * import { MqttClient } from '@ymjacky/mqtt5';
@@ -993,7 +993,7 @@ export abstract class BaseMqttClient {
    * `reasonCode` and `properties` are not sent then.
    * Resolves immediately if the client is not connected.
    * While connect() is in progress, waits for it and then disconnects; if connect() fails, resolves, as the client is
-   * offline then. With `force`, gives up connect() at once instead: connect() rejects with `ConnectionClosed`.
+   * offline then. With `force`, gives up connect() at once instead: connect() rejects with `ConnectionClosedError`.
    * If a disconnect is already in progress, waits for the same close without sending DISCONNECT again;
    * with `force`, closes the connection now instead of waiting for the broker. `reasonCode` and `properties` of this call are ignored.
    * The Reason String and User Properties are left out if they make DISCONNECT larger than the Maximum Packet Size of the broker.
@@ -1066,7 +1066,7 @@ export abstract class BaseMqttClient {
       const inProgress = connection.disconnect;
       if (force && state.kind === 'connecting') {
         // Do not wait for the connect() in progress.
-        state.abort(new ConnectionClosed());
+        state.abort(new ConnectionClosedError());
       } else if (force) {
         // Do not wait for the broker or disconnectTimeoutMS to close the connection.
         await this.close();
@@ -1079,9 +1079,9 @@ export abstract class BaseMqttClient {
 
     if (state.kind === 'connecting') {
       if (force) {
-        // Give up the connect() in progress: it rejects with ConnectionClosed, and detectClosed() resolves this call.
+        // Give up the connect() in progress: it rejects with ConnectionClosedError, and detectClosed() resolves this call.
         this.log('A disconnect request was accepted while connecting: giving up connect()');
-        state.abort(new ConnectionClosed());
+        state.abort(new ConnectionClosedError());
         return deferred.promise;
       }
       this.log('A disconnect request was accepted while connecting: waiting for connect()');
@@ -1415,7 +1415,7 @@ export abstract class BaseMqttClient {
     if (refusedConnack) {
       connection?.connect?.resolve(refusedConnack);
     } else {
-      connection?.connect?.reject(connection.connectFailure ?? new ConnectionClosed());
+      connection?.connect?.reject(connection.connectFailure ?? new ConnectionClosedError());
     }
   }
 
@@ -1597,7 +1597,7 @@ export abstract class BaseMqttClient {
     this.#currentKeepAlive = packet.properties?.serverKeepAlive ?? this.#keepAlive;
 
     // Topic aliases are valid per connection, and an absent Topic Alias Maximum means 0 (no aliases allowed).
-    const topicAliasMaximum = Math.min(this.#topicAliasMaximumAboutSend ?? 0, packet.properties?.topicAliasMaximum ?? 0);
+    const topicAliasMaximum = Math.min(this.#outgoingTopicAliasMaximum ?? 0, packet.properties?.topicAliasMaximum ?? 0);
     this.#topicAliasManagerAboutSend = topicAliasMaximum > 0 ? new TopicAliasManager(topicAliasMaximum) : undefined;
 
     return this.readResendTargets(connectPending);
@@ -1969,12 +1969,12 @@ export abstract class BaseMqttClient {
 
   /**
    * Gives up connect() if CONNACK is not received within `connectTimeoutMS`: aborts the opening of the connection,
-   * or closes the connection. connect() rejects with ConnectTimeout when the client is offline again (detectClosed()).
+   * or closes the connection. connect() rejects with ConnectTimeoutError when the client is offline again (detectClosed()).
    */
   private startConnectTimer(abortConnect: (reason: Error) => void): void {
     this.#timers.connect.start(this.#connectTimeout, () => {
       this.log('CONNACK was not received within connectTimeoutMS');
-      abortConnect(new ConnectTimeout());
+      abortConnect(new ConnectTimeoutError());
     });
   }
 

@@ -71,7 +71,7 @@ export function stringToUtfEncodedString(str: string): Uint8Array {
  * Encodes Binary Data: a Two Byte Integer length followed by the bytes. A string is encoded as UTF-8 first. U+0000 is allowed,
  * as Binary Data may be any bytes.
  * @throws {UnencodableStringError} if a string has a lone surrogate, which UTF-8 cannot encode.
- * @throws {NumIsOutOfRange} if the data is longer than 65,535 bytes.
+ * @throws {NumIsOutOfRangeError} if the data is longer than 65,535 bytes.
  */
 export function toBinaryData(data: string | Uint8Array): Uint8Array {
   const bytes = typeof data === 'string' ? encodeUtf8(data) : data;

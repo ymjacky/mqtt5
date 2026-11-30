@@ -2,7 +2,7 @@ import { BaseMqttClient } from './base_mqtt_client.ts';
 import type * as ClientTypes from './client_types.ts';
 import * as MqttStream from '../mqtt_stream_utils/mod.ts';
 import { Deferred } from './promise.ts';
-import { ConnectionClosed, InvalidArgumentError, SendPacketError } from './error.ts';
+import { ConnectionClosedError, InvalidArgumentError, SendPacketError } from './error.ts';
 
 // Time to wait for the peer to complete the WebSocket closing handshake, in milliseconds.
 const closingHandshakeTimeout = 1 * 1000;
@@ -42,7 +42,7 @@ export class WebSocketMqttClient extends BaseMqttClient {
    * Creates a client. It does not connect until {@link WebSocketMqttClient.connect} is called.
    * @param options client options. `url` is required and must use `ws:` or `wss:`.
    * @throws {InvalidArgumentError} if `url` is not specified, if `protocolVersion` is not `Mqtt.ProtocolVersion.MqttV5` or
-   * `Mqtt.ProtocolVersion.MqttV3_1_1`, if `keepAlive`, `topicAliasMaximumAboutSend` or `topicAliasMaximumAboutReceive`
+   * `Mqtt.ProtocolVersion.MqttV3_1_1`, if `keepAlive`, `outgoingTopicAliasMaximum` or `incomingTopicAliasMaximum`
    * is not an integer from 0 to 65,535, if
    * `clientId` or `username` is longer than 65,535 bytes in UTF-8 or contains U+0000 or a lone surrogate, if `password` is
    * longer than 65,535 bytes or a string with a lone surrogate, or if the `outgoingStore` cannot be used with the `clientId`.
@@ -81,7 +81,7 @@ export class WebSocketMqttClient extends BaseMqttClient {
       }
       this.detectClosed();
       // Closed before it opened: it could not be opened, or close() stopped it (connect timeout).
-      deferred.reject(new ConnectionClosed());
+      deferred.reject(new ConnectionClosedError());
     };
     this.#connectionClosed = closed;
 

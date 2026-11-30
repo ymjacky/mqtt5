@@ -5,7 +5,7 @@ Deno.test('numToTwoByteInteger', () => {
   assertEquals(numToTwoByteInteger(0), new Uint8Array([0x00, 0x00]));
   assertEquals(numToTwoByteInteger(300), new Uint8Array([0x01, 0x2C]));
   assertEquals(numToTwoByteInteger(0xFFFF), new Uint8Array([0xFF, 0xFF]));
-  assertThrows(() => numToTwoByteInteger(0x10000), MqttUtilsError.NumIsOutOfRange);
+  assertThrows(() => numToTwoByteInteger(0x10000), MqttUtilsError.NumIsOutOfRangeError);
 });
 
 Deno.test('twoByteIntegerToNum', () => {

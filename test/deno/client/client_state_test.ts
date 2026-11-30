@@ -280,7 +280,7 @@ Deno.test({ name: '@client state: closed', only: false }, async (context) => {
       try {
         const connecting = client.connect();
         const closed = client.closed;
-        await assertRejects(() => settleWithin(connecting, 'connect()'), ClientErrors.ConnectTimeout);
+        await assertRejects(() => settleWithin(connecting, 'connect()'), ClientErrors.ConnectTimeoutError);
         assertEquals(await stateOf(closed, 0), 'resolved');
         assertEquals(client.state, 'offline');
       } finally {

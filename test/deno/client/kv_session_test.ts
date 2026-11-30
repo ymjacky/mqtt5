@@ -375,7 +375,7 @@ Deno.test({ name: '@session in Deno KV: client options', only: false }, async (c
     const b = recordingBroker();
     b.connackProperties = { topicAliasMaximum: 10 };
     try {
-      const client = kvClient(kv, { topicAliasMaximumAboutSend: 10 });
+      const client = kvClient(kv, { outgoingTopicAliasMaximum: 10 });
       await client.connect();
       client.publish('topicA', 'A', { qos: Mqtt.QoS.AtLeastOnce });
       client.publish('topicA', 'B', { qos: Mqtt.QoS.AtLeastOnce }); // sent with the alias and an empty Topic Name

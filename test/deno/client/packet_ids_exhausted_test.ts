@@ -81,7 +81,7 @@ Deno.test({ name: '@packet IDs exhausted', only: false }, async (context) => {
 
         await client.disconnect({ force: true });
         for (const result of await Promise.all(subscribing.slice(1))) {
-          assert(result instanceof ClientErrors.ConnectionClosed, String(result));
+          assert(result instanceof ClientErrors.ConnectionClosedError, String(result));
         }
       } finally {
         await client.disconnect({ force: true });

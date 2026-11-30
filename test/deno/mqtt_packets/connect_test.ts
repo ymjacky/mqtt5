@@ -1038,6 +1038,6 @@ Deno.test('encodeConnectPacketWithAPasswordThatCannotBeEncoded', function () {
   assertThrows(() => toBytes(connect('p\uD800')), MqttUtilsError.UnencodableStringError, 'lone surrogate at index 1');
   assertThrows(() => toBytes(connect('\uDC00')), MqttUtilsError.UnencodableStringError, 'lone surrogate at index 0');
   // Binary Data is at most 65,535 bytes: its length is a Two Byte Integer.
-  assertThrows(() => toBytes(connect(new Uint8Array(65_536))), MqttUtilsError.NumIsOutOfRange);
-  assertThrows(() => toBytes(connect('a'.repeat(65_536))), MqttUtilsError.NumIsOutOfRange);
+  assertThrows(() => toBytes(connect(new Uint8Array(65_536))), MqttUtilsError.NumIsOutOfRangeError);
+  assertThrows(() => toBytes(connect('a'.repeat(65_536))), MqttUtilsError.NumIsOutOfRangeError);
 });

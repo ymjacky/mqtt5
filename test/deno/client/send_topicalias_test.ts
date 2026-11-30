@@ -23,7 +23,7 @@ Deno.test({ name: '@send topic alias', only: false }, async (context) => {
           clean: true,
           connectTimeoutMS: 10000,
           keepAlive: 10,
-          topicAliasMaximumAboutSend: 3,
+          outgoingTopicAliasMaximum: 3,
         });
 
         broker.on('connect', (event) => {
@@ -80,12 +80,12 @@ Deno.test({ name: '@send topic alias', only: false }, async (context) => {
           clean: true,
           connectTimeoutMS: 10000,
           keepAlive: 10,
-          topicAliasMaximumAboutSend: 3,
+          outgoingTopicAliasMaximum: 3,
         });
 
         broker.on('connect', (event) => {
           const packet = event.detail;
-          broker.sendConnack(packet.clientId, false, packet.protocolVersion, 0, { topicAliasMaximum: 10 }); // higher than topicAliasMaximumAboutSend
+          broker.sendConnack(packet.clientId, false, packet.protocolVersion, 0, { topicAliasMaximum: 10 }); // higher than outgoingTopicAliasMaximum
         });
 
         await client.connect();
@@ -165,7 +165,7 @@ Deno.test({ name: '@send topic alias', only: false }, async (context) => {
             clean: true,
             connectTimeoutMS: 10000,
             keepAlive: 10,
-            topicAliasMaximumAboutSend: 3,
+            outgoingTopicAliasMaximum: 3,
           });
 
           broker.on('connect', (event) => {
@@ -215,7 +215,7 @@ Deno.test({ name: '@send topic alias', only: false }, async (context) => {
           clean: true,
           connectTimeoutMS: 10000,
           keepAlive: 10,
-          topicAliasMaximumAboutSend: 3,
+          outgoingTopicAliasMaximum: 3,
         });
 
         broker.on('connect', (event) => {
@@ -257,9 +257,9 @@ Deno.test({ name: '@send topic alias', only: false }, async (context) => {
   );
 
   for (
-    const [name, topicAliasMaximumAboutSend, topicAliasMaximum] of [
+    const [name, outgoingTopicAliasMaximum, topicAliasMaximum] of [
       ['CONNACK Topic Alias Maximum is 1', 3, 1],
-      ['topicAliasMaximumAboutSend is 1', 1, 3],
+      ['outgoingTopicAliasMaximum is 1', 1, 3],
     ] as const
   ) {
     await context.step(
@@ -276,7 +276,7 @@ Deno.test({ name: '@send topic alias', only: false }, async (context) => {
             clean: true,
             connectTimeoutMS: 10000,
             keepAlive: 10,
-            topicAliasMaximumAboutSend,
+            outgoingTopicAliasMaximum,
           });
 
           broker.on('connect', (event) => {
@@ -330,7 +330,7 @@ Deno.test({ name: '@send topic alias', only: false }, async (context) => {
           clean: true,
           connectTimeoutMS: 10000,
           keepAlive: 10,
-          topicAliasMaximumAboutSend: 3,
+          outgoingTopicAliasMaximum: 3,
         });
 
         broker.on('connect', (event) => {
@@ -383,7 +383,7 @@ Deno.test({ name: '@send topic alias', only: false }, async (context) => {
           clean: false,
           connectTimeoutMS: 10000,
           keepAlive: 10,
-          topicAliasMaximumAboutSend: 3,
+          outgoingTopicAliasMaximum: 3,
         });
 
         // The 1st connection allows topic aliases, the 2nd does not.
@@ -471,7 +471,7 @@ Deno.test({ name: '@send topic alias, concurrent publishes', only: false }, asyn
           clean: true,
           connectTimeoutMS: 10000,
           keepAlive: 10,
-          topicAliasMaximumAboutSend: 10,
+          outgoingTopicAliasMaximum: 10,
         });
 
         broker.on('connect', (event) => {
@@ -536,7 +536,7 @@ Deno.test({ name: '@send topic alias, concurrent publishes', only: false }, asyn
           clean: false,
           connectTimeoutMS: 10000,
           keepAlive: 10,
-          topicAliasMaximumAboutSend: 10,
+          outgoingTopicAliasMaximum: 10,
           outgoingStore: new SlowStore(),
         });
 

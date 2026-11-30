@@ -6,7 +6,7 @@ export const maxVariableByteInteger = 268_435_455;
 
 export function numToVariableByteInteger(num: number): Uint8Array {
   if (num > maxVariableByteInteger || num < 0) {
-    throw new UtilsError.NumIsOutOfRange();
+    throw new UtilsError.NumIsOutOfRangeError();
   }
 
   const array = [];

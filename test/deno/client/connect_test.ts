@@ -372,7 +372,7 @@ Deno.test({ name: '@connect ignored rejection', only: false }, async (context) =
   );
 
   await context.step(
-    'an ignored ConnectTimeout does not become an unhandled rejection',
+    'an ignored ConnectTimeoutError does not become an unhandled rejection',
     async () => {
       const broker = new TestBroker();
       try {
@@ -444,15 +444,15 @@ Deno.test({ name: '@connect options that are Two Byte Integers', only: false }, 
           `${value}`,
         );
         assertThrows(
-          () => new MqttClient({ clientId: 'cid', topicAliasMaximumAboutSend: value }),
+          () => new MqttClient({ clientId: 'cid', outgoingTopicAliasMaximum: value }),
           ClientErrors.InvalidArgumentError,
-          'topicAliasMaximumAboutSend',
+          'outgoingTopicAliasMaximum',
           `${value}`,
         );
         assertThrows(
-          () => new MqttClient({ clientId: 'cid', topicAliasMaximumAboutReceive: value }),
+          () => new MqttClient({ clientId: 'cid', incomingTopicAliasMaximum: value }),
           ClientErrors.InvalidArgumentError,
-          'topicAliasMaximumAboutReceive',
+          'incomingTopicAliasMaximum',
           `${value}`,
         );
       }
@@ -460,8 +460,8 @@ Deno.test({ name: '@connect options that are Two Byte Integers', only: false }, 
       new MqttClient({
         clientId: 'cid',
         protocolVersion: Mqtt.ProtocolVersion.MqttV3_1_1,
-        topicAliasMaximumAboutSend: -1,
-        topicAliasMaximumAboutReceive: 70_000,
+        outgoingTopicAliasMaximum: -1,
+        incomingTopicAliasMaximum: 70_000,
       });
     },
   );
@@ -480,7 +480,7 @@ Deno.test({ name: '@connect options that are Two Byte Integers', only: false }, 
           broker.sendConnack(packet.clientId, false, packet.protocolVersion);
         });
 
-        const client = new MqttClient({ clientId: 'cid', logger: logger, keepAlive: 65_535, topicAliasMaximumAboutReceive: 65_535 });
+        const client = new MqttClient({ clientId: 'cid', logger: logger, keepAlive: 65_535, incomingTopicAliasMaximum: 65_535 });
         await client.connect();
         const connect = await connectReceived;
         assertEquals(connect.keepAlive, 65_535);
@@ -642,7 +642,7 @@ Deno.test({ name: '@connect clientId, username and password', only: false }, asy
 
 Deno.test({ name: '@connect failure leaves the client offline', only: false }, async (context) => {
   await context.step(
-    'rejects with ConnectionClosed when the broker closes the connection before CONNACK',
+    'rejects with ConnectionClosedError when the broker closes the connection before CONNACK',
     async () => {
       const broker = new TestBroker();
       try {
@@ -658,7 +658,7 @@ Deno.test({ name: '@connect failure leaves the client offline', only: false }, a
         });
 
         const client = new MqttClient({ clientId: 'cid', logger: logger, connectTimeoutMS: 10000 });
-        await assertRejects(() => client.connect(), ClientErrors.ConnectionClosed);
+        await assertRejects(() => client.connect(), ClientErrors.ConnectionClosedError);
 
         // The client is offline: it can connect again right away.
         const connack = await client.connect();
@@ -670,7 +670,7 @@ Deno.test({ name: '@connect failure leaves the client offline', only: false }, a
   );
 
   await context.step(
-    'after ConnectTimeout, the client is offline and can connect again right away',
+    'after ConnectTimeoutError, the client is offline and can connect again right away',
     async () => {
       const broker = new TestBroker();
       try {
@@ -689,7 +689,7 @@ Deno.test({ name: '@connect failure leaves the client offline', only: false }, a
           closed++;
         });
 
-        await assertRejects(() => client.connect(), ClientErrors.ConnectTimeout);
+        await assertRejects(() => client.connect(), ClientErrors.ConnectTimeoutError);
         assertEquals(closed, 1); // the connection was closed before connect() rejected
 
         const connack = await client.connect();
@@ -701,7 +701,7 @@ Deno.test({ name: '@connect failure leaves the client offline', only: false }, a
   );
 
   await context.step(
-    'ConnectTimeout while the connection is being opened rejects in time, and the connection opened later is closed',
+    'ConnectTimeoutError while the connection is being opened rejects in time, and the connection opened later is closed',
     async () => {
       const broker = new TestBroker();
       const connect = Deno.connect;
@@ -718,7 +718,7 @@ Deno.test({ name: '@connect failure leaves the client offline', only: false }, a
 
         const client = new MqttClient({ clientId: 'cid', logger: logger, connectTimeoutMS: 200 });
         const start = Date.now();
-        await assertRejects(() => client.connect(), ClientErrors.ConnectTimeout);
+        await assertRejects(() => client.connect(), ClientErrors.ConnectTimeoutError);
         const elapsed = Date.now() - start;
         assert(elapsed < 1000, `rejected after ${elapsed} ms`);
 

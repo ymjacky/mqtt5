@@ -102,7 +102,7 @@ export type ClientOptions = {
    * If the broker's CONNACK has no Topic Alias Maximum (or it is 0), no topic aliases are sent.
    * An integer from 0 to 65,535 (0 sends no topic aliases); another value makes the constructor throw `InvalidArgumentError`.
    */
-  topicAliasMaximumAboutSend?: number;
+  outgoingTopicAliasMaximum?: number;
   /**
    * MQTT 5.0 only. When set, it is sent to the broker as the Topic Alias Maximum property of CONNECT,
    * and topic aliases in incoming PUBLISH packets are resolved automatically.
@@ -110,7 +110,7 @@ export type ClientOptions = {
    * was not sent) ends the connection with DISCONNECT 0x94 (Topic Alias invalid).
    * An integer from 0 to 65,535 (0 accepts no topic aliases); another value makes the constructor throw `InvalidArgumentError`.
    */
-  topicAliasMaximumAboutReceive?: number;
+  incomingTopicAliasMaximum?: number;
 };
 
 /** Options for {@link MqttClient.connect} / {@link WebSocketMqttClient.connect}. */
