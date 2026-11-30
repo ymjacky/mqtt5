@@ -425,7 +425,7 @@ Deno.test({ name: '@send topic alias', only: false }, async (context) => {
 
         sendPuback = true;
         await client.connect();
-        assertEquals((await pubResult).result, Mqtt.ReasonCode.Success);
+        assertEquals((await pubResult).reasonCode, Mqtt.ReasonCode.Success);
         await client.publish('topicC', new TextEncoder().encode('3rd'), { qos: Mqtt.QoS.AtLeastOnce, properties });
 
         assertEquals(received, [

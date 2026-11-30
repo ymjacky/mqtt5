@@ -346,7 +346,7 @@ Deno.test({ name: '@unsubscribe', only: false }, async (context) => {
         assertEquals(result.reasonCodes?.[1], Mqtt.ReasonCode.Success);
         assertEquals(result.reasonCodes?.[2], Mqtt.ReasonCode.Success);
         assertEquals(result.reasonCodes?.[3], Mqtt.ReasonCode.UnspecifiedError);
-        assertEquals(result.reason, 'unspecified error');
+        assertEquals(result.reasonString, 'unspecified error');
       } catch (err) {
         fail(`error occured: ${err}`);
       } finally {

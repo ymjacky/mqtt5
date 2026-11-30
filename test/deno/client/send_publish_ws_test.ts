@@ -358,7 +358,7 @@ Deno.test({ name: '@publish_qos1 ws', only: false }, async (context) => {
             qos: Mqtt.QoS.AtLeastOnce,
           },
         );
-        assertEquals(result.result, 0); // 0 success
+        assertEquals(result.reasonCode, 0); // 0 success
 
         assertEquals(await client.publishInflightCount(), 0);
 
@@ -421,8 +421,8 @@ Deno.test({ name: '@publish_qos1 ws', only: false }, async (context) => {
           new TextEncoder().encode('payloadA'),
           { qos: Mqtt.QoS.AtLeastOnce },
         );
-        assertEquals(result.result, Mqtt.ReasonCode.Success);
-        assertEquals(result.reason, undefined);
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.Success);
+        assertEquals(result.reasonString, undefined);
 
         assertEquals(await client.publishInflightCount(), 0);
         await promise;
@@ -490,8 +490,8 @@ Deno.test({ name: '@publish_qos1 ws', only: false }, async (context) => {
           new TextEncoder().encode('payloadA'),
           { qos: Mqtt.QoS.AtLeastOnce },
         );
-        assertEquals(result.result, Mqtt.ReasonCode.QuotaExceeded);
-        assertEquals(result.reason, 'Quota exceeded');
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.QuotaExceeded);
+        assertEquals(result.reasonString, 'Quota exceeded');
 
         assertEquals(await client.publishInflightCount(), 0);
 
@@ -584,8 +584,8 @@ Deno.test({ name: '@publish_qos1 ws', only: false }, async (context) => {
           new TextEncoder().encode('payloadA'),
           { qos: Mqtt.QoS.AtLeastOnce, properties },
         );
-        assertEquals(result.result, Mqtt.ReasonCode.Success);
-        assertEquals(result.reason, undefined);
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.Success);
+        assertEquals(result.reasonString, undefined);
 
         assertEquals(await client.publishInflightCount(), 0);
 
@@ -666,7 +666,7 @@ Deno.test({ name: '@publish_qos2 ws', only: false }, async (context) => {
             qos: Mqtt.QoS.ExactlyOnce,
           },
         );
-        assertEquals(result.result, 0); // 0 success
+        assertEquals(result.reasonCode, 0); // 0 success
 
         assertEquals(await client.publishInflightCount(), 0);
 
@@ -742,8 +742,8 @@ Deno.test({ name: '@publish_qos2 ws', only: false }, async (context) => {
           new TextEncoder().encode('payloadA'),
           { qos: Mqtt.QoS.ExactlyOnce },
         );
-        assertEquals(result.result, Mqtt.ReasonCode.Success);
-        assertEquals(result.reason, undefined);
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.Success);
+        assertEquals(result.reasonString, undefined);
 
         assertEquals(await client.publishInflightCount(), 0);
 
@@ -813,8 +813,8 @@ Deno.test({ name: '@publish_qos2 ws', only: false }, async (context) => {
           new TextEncoder().encode('payloadA'),
           { qos: Mqtt.QoS.ExactlyOnce },
         );
-        assertEquals(result.result, Mqtt.ReasonCode.QuotaExceeded);
-        assertEquals(result.reason, 'Quota exceeded');
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.QuotaExceeded);
+        assertEquals(result.reasonString, 'Quota exceeded');
 
         assertEquals(await client.publishInflightCount(), 0);
 
@@ -919,8 +919,8 @@ Deno.test({ name: '@publish_qos2 ws', only: false }, async (context) => {
           new TextEncoder().encode('payloadA'),
           { qos: Mqtt.QoS.ExactlyOnce, properties },
         );
-        assertEquals(result.result, Mqtt.ReasonCode.Success);
-        assertEquals(result.reason, undefined);
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.Success);
+        assertEquals(result.reasonString, undefined);
 
         assertEquals(await client.publishInflightCount(), 0);
 
@@ -994,8 +994,8 @@ Deno.test({ name: '@publish_qos2 ws', only: false }, async (context) => {
           new TextEncoder().encode('payloadA'),
           { qos: Mqtt.QoS.ExactlyOnce },
         );
-        assertEquals(result.result, Mqtt.ReasonCode.PacketIdentifierNotFound);
-        assertEquals(result.reason, 'Packet identifier not found');
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.PacketIdentifierNotFound);
+        assertEquals(result.reasonString, 'Packet identifier not found');
 
         assertEquals(await client.publishInflightCount(), 0);
 

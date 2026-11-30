@@ -118,7 +118,7 @@ Deno.test({ name: '@client state: state', only: false }, async (context) => {
 
         store.gate.resolve();
         await settleWithin(connecting, 'connect()');
-        assertEquals((await settleWithin(publishing, 'publish()')).result, Mqtt.ReasonCode.Success);
+        assertEquals((await settleWithin(publishing, 'publish()')).reasonCode, Mqtt.ReasonCode.Success);
         await waitUntil(() => receivedPacketTypes(connection).length > 1, 'PUBLISH');
         assertEquals(receivedPacketTypes(connection), ['connect', 'publish']);
         assertEquals(client.state, 'online');

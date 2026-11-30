@@ -91,7 +91,7 @@ Deno.test({ name: '@slow outgoing store', only: false }, async (context) => {
           const b = client.publish('topicA', 'B', { qos: Mqtt.QoS.AtLeastOnce });
 
           const expected = ending === 'PUBREC with an error Reason Code' ? Mqtt.ReasonCode.UnspecifiedError : Mqtt.ReasonCode.Success;
-          assertEquals((await settleWithin(a, "publish() of 'A'")).result, expected);
+          assertEquals((await settleWithin(a, "publish() of 'A'")).reasonCode, expected);
 
           // 'B' did not get the packet ID of 'A' and is still waiting for its PUBACK.
           await waitFor(() => received.length === 2);
@@ -99,7 +99,7 @@ Deno.test({ name: '@slow outgoing store', only: false }, async (context) => {
           assertEquals(await client.publishInflightCount(), 1);
 
           broker.sendPuback('cid', 2, Mqtt.ProtocolVersion.MqttV5);
-          assertEquals((await settleWithin(b, "publish() of 'B'")).result, Mqtt.ReasonCode.Success);
+          assertEquals((await settleWithin(b, "publish() of 'B'")).reasonCode, Mqtt.ReasonCode.Success);
           assertEquals(await client.publishInflightCount(), 0);
 
           await client.disconnect();
@@ -143,7 +143,7 @@ Deno.test({ name: '@slow outgoing store', only: false }, async (context) => {
         await client.connect();
 
         const result = await settleWithin(client.publish('topicA', 'A', { qos: Mqtt.QoS.ExactlyOnce }), 'publish()');
-        assertEquals(result.result, Mqtt.ReasonCode.Success);
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.Success);
 
         await waitFor(() => events.length === 4);
         assertEquals(events, ['stored PUBLISH', 'broker received PUBLISH', 'stored PUBREL', 'broker received PUBREL']);
@@ -191,7 +191,7 @@ Deno.test({ name: '@failing outgoing store', only: false }, async (context) => {
 
         // The packet ID of 'A' is free again.
         const result = await settleWithin(client.publish('topicA', 'B', { qos: Mqtt.QoS.AtLeastOnce }), "publish() of 'B'");
-        assertEquals(result.result, Mqtt.ReasonCode.Success);
+        assertEquals(result.reasonCode, Mqtt.ReasonCode.Success);
         assertEquals(received, [{ message: 'B', packetId: 1 }]);
 
         await client.disconnect();
@@ -257,7 +257,7 @@ Deno.test({ name: '@failing outgoing store', only: false }, async (context) => {
 
         // After reconnecting, PUBLISH is resent, and PUBREL is stored and sent for the PUBREC.
         await client.connect();
-        assertEquals((await settleWithin(publishing, 'publish()')).result, Mqtt.ReasonCode.Success);
+        assertEquals((await settleWithin(publishing, 'publish()')).reasonCode, Mqtt.ReasonCode.Success);
         assertEquals(received, [
           'PUBLISH dup=false',
           `DISCONNECT reasonCode=${Mqtt.ReasonCode.UnspecifiedError}`,
@@ -345,7 +345,7 @@ Deno.test({ name: '@failing outgoing store', only: false }, async (context) => {
           // After reconnecting, the stored packet is resent and acknowledged again.
           await client.connect();
           const result = ending === 'PUBREC with an error Reason Code' ? Mqtt.ReasonCode.UnspecifiedError : Mqtt.ReasonCode.Success;
-          assertEquals((await settleWithin(publishing, 'publish()')).result, result);
+          assertEquals((await settleWithin(publishing, 'publish()')).reasonCode, result);
           assertEquals(received, [...expected]);
           assertEquals(await client.publishInflightCount(), 0);
 

@@ -732,7 +732,7 @@ Deno.test({ name: '@connect failure leaves the client offline', only: false }, a
         open({ close: () => lateConnectionClosed = true } as unknown as Deno.TcpConn);
         await new Promise((resolve) => setTimeout(resolve, 0));
         assert(lateConnectionClosed);
-        assertEquals(await client.publish('topicA', 'x'), { result: 0, reason: '' });
+        assertEquals(await client.publish('topicA', 'x'), { reasonCode: 0 });
       } finally {
         Deno.connect = connect;
         await broker.destroy();

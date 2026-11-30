@@ -108,7 +108,7 @@ Deno.test({ name: '@session in Deno KV: after the process restarts', only: false
       for (const packetId of [2, 3, 1]) {
         b.broker.sendPuback('cid', packetId, v5);
       }
-      assertEquals((await publishingD).result, Mqtt.ReasonCode.Success);
+      assertEquals((await publishingD).reasonCode, Mqtt.ReasonCode.Success);
       assertEquals(await second.publishInflightCount(), 0);
       assertEquals(await keys(kv), []);
       await second.disconnect();
@@ -424,7 +424,7 @@ Deno.test({ name: '@session in Deno KV: packet size', only: false }, async (cont
         assertEquals(b.received, [`PUBLISH undefined ${tooLarge.length + 10} bytes`, `PUBLISH 1 ${fits.length} bytes`]);
         assertEquals(await keys(kv), [['mqtt5', 'cid', 'outgoing', 1]]);
         b.broker.sendPuback('cid', 1, protocolVersion);
-        assertEquals((await publishing).result, Mqtt.ReasonCode.Success);
+        assertEquals((await publishing).reasonCode, Mqtt.ReasonCode.Success);
         await client.disconnect();
       } finally {
         await b.broker.destroy();

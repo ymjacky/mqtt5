@@ -247,7 +247,7 @@ Deno.test({ name: '@connection state: connection refused by the broker', only: f
         // e.g. with other credentials. Not StateIsNotOfflineError.
         const connack = await settleWithin(client.connect(), 'the second connect()');
         assertEquals(connack.reasonCode, Mqtt.ReasonCode.Success);
-        assertEquals(await client.publish('topicA', 'x'), { result: 0, reason: '' });
+        assertEquals(await client.publish('topicA', 'x'), { reasonCode: 0 });
       } finally {
         await client.disconnect({ force: true });
         await broker.destroy();
@@ -336,7 +336,7 @@ Deno.test({ name: '@connection state: connect() failures', only: false }, async 
         // Still online.
         assertEquals(events, ['closed', 'connected']);
         const received = second.received.length;
-        assertEquals(await client.publish('topicA', 'x'), { result: 0, reason: '' });
+        assertEquals(await client.publish('topicA', 'x'), { reasonCode: 0 });
         await waitUntil(() => second.received.length > received, 'PUBLISH on the second connection');
       } finally {
         await client.disconnect({ force: true });
@@ -586,7 +586,7 @@ Deno.test({ name: '@connection state: after DISCONNECT is sent', only: false }, 
         const before = client.publish('topicA', 'before');
         const disconnecting = client.disconnect();
         const after = client.publish('topicA', 'after');
-        assertEquals(await before, { result: 0, reason: '' });
+        assertEquals(await before, { reasonCode: 0 });
         await assertRejects(() => after, ClientErrors.StateIsNotOnlineError);
 
         await settleWithin(disconnectReceived.promise, 'DISCONNECT');
@@ -870,7 +870,7 @@ Deno.test({ name: '@connection state: publish() and the next connection', only: 
 
         // The flow completes on the second connection.
         await second.send(MqttPackets.packetToBytes({ type: 'puback', packetId: packetIdOf(publish) }, Mqtt.ProtocolVersion.MqttV5));
-        assertEquals((await settleWithin(publishing, 'publish()')).result, 0);
+        assertEquals((await settleWithin(publishing, 'publish()')).reasonCode, 0);
       } finally {
         store.gate.resolve();
         await client.disconnect({ force: true });

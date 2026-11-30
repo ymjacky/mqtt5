@@ -3,7 +3,7 @@ import type * as MqttPackets from '../mqtt_packets/mod.ts';
 import { MemoryStore, type OutgoingStore } from '../mqtt_store/mod.ts';
 import { Deferred } from './promise.ts';
 import { ConnectionClosed, SessionLostError } from './error.ts';
-import type { PublishResult, SubscribeResults, UnsubscribeResults } from './client_types.ts';
+import type { PublishResult, SubscribeResult, UnsubscribeResult } from './client_types.ts';
 
 // The Receive Maximum of a CONNACK that has none (MQTT 5.0 3.2.2.3.2), and of MQTT 3.1.1, which has no flow control.
 const defaultReceiveMaximum = 65535;
@@ -13,8 +13,8 @@ export class Session {
 
   readonly #packetIdProvider = new IdProvider.ReuseIdProvider(1, 65535); // packetId range is 1 to 65535
   readonly #inflightPublish = new Map<number, Deferred<PublishResult>>();
-  readonly #inflightSubscribe = new Map<number, Deferred<SubscribeResults>>();
-  readonly #inflightUnsubscribe = new Map<number, Deferred<UnsubscribeResults>>();
+  readonly #inflightSubscribe = new Map<number, Deferred<SubscribeResult>>();
+  readonly #inflightUnsubscribe = new Map<number, Deferred<UnsubscribeResult>>();
 
   readonly #outgoingStore: OutgoingStore;
 
@@ -237,11 +237,11 @@ export class Session {
 
   storeSubscribe(
     packet: MqttPackets.SubscribePacket,
-    deferred: Deferred<SubscribeResults>,
+    deferred: Deferred<SubscribeResult>,
   ): void {
     this.#inflightSubscribe.set(packet.packetId, deferred);
   }
-  getSubscribeDeferred(packetId: number): Deferred<SubscribeResults> | undefined {
+  getSubscribeDeferred(packetId: number): Deferred<SubscribeResult> | undefined {
     const deferred = this.#inflightSubscribe.get(packetId);
     this.#inflightSubscribe.delete(packetId);
     return deferred;
@@ -249,11 +249,11 @@ export class Session {
 
   storeUnsubscribe(
     packet: MqttPackets.UnsubscribePacket,
-    deferred: Deferred<UnsubscribeResults>,
+    deferred: Deferred<UnsubscribeResult>,
   ): void {
     this.#inflightUnsubscribe.set(packet.packetId, deferred);
   }
-  getUnsubscribeDeferred(packetId: number): Deferred<UnsubscribeResults> | undefined {
+  getUnsubscribeDeferred(packetId: number): Deferred<UnsubscribeResult> | undefined {
     const deferred = this.#inflightUnsubscribe.get(packetId);
     this.#inflightUnsubscribe.delete(packetId);
     return deferred;

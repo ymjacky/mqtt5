@@ -87,7 +87,7 @@ async function main() {
       return;
     }
     client.publish('topicA', `message ${++count}`, { qos: Mqtt.QoS.AtLeastOnce })
-      .then((result) => logger(`published: reason code ${result.result}`))
+      .then((result) => logger(`published: reason code ${result.reasonCode}`))
       .catch((err) => logger('publish failed:', err)); // e.g. SessionLostError if the broker did not keep the session
   }, 5 * 1000);
 
