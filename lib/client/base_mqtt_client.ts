@@ -166,7 +166,8 @@ export abstract class BaseMqttClient {
    * @ignore
    */
   protected protocolVersion: Mqtt.ProtocolVersion;
-  #clean: boolean;
+  // Clean Start of ClientOptions, used by the connect() calls without `clean`.
+  readonly #clean: boolean;
   #connectTimeout: number;
   #disconnectTimeout: number;
   #state: ConnectionState = { kind: 'offline' };
@@ -391,6 +392,8 @@ export abstract class BaseMqttClient {
    * When the returned promise rejects, or resolves with a CONNACK that rejects the connection, the client is offline again,
    * so this method can be called again right away.
    * A rejection of an ignored promise does not terminate the process; await the promise to handle failures.
+   * The properties are kept: a later call without them, e.g. `connect()` to reconnect, sends them again. `clean` applies to
+   * its call only.
    *
    * @param options {@link ClientTypes.ConnectOptions}: clean start, MQTT 5.0 properties ({@link MqttProperties.ConnectProperties}) and will message.
    * @returns the received CONNACK packet ({@link MqttPackets.ConnackPacket}). Check its `reasonCode` (MQTT 5.0) or `returnCode` (MQTT 3.1.1):
@@ -473,6 +476,8 @@ export abstract class BaseMqttClient {
 
     validateConnect(options, this.protocolVersion);
 
+    // Clean Start applies to this call only: e.g. connect({ clean: true }) to discard the session must not make the next
+    // connect() calls discard it too.
     const clean = options?.clean ?? this.#clean;
     // The properties are saved for reconnect.
     let connectProperties = options?.properties ?? this.#connectProperties;
@@ -504,7 +509,6 @@ export abstract class BaseMqttClient {
     // Encode before opening the connection: if it fails, nothing is opened or changed.
     const bytes = this.encodePacket(connectPacket);
 
-    this.#clean = clean;
     this.#connectProperties = connectProperties;
     const connection: Connection = { connect: deferred, closed: new Deferred<void>() };
     const opening = new AbortController();

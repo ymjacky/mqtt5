@@ -26,7 +26,7 @@ export type ClientOptions = {
    */
   clientId?: string;
   /**
-   * Clean Start (MQTT 5.0) / Clean Session (MQTT 3.1.1). Can be overridden by {@link ConnectOptions.clean}.
+   * Clean Start (MQTT 5.0) / Clean Session (MQTT 3.1.1). Can be overridden for one connect() call by {@link ConnectOptions.clean}.
    * @default {true}
    */
   clean?: boolean;
@@ -115,9 +115,16 @@ export type ClientOptions = {
 
 /** Options for {@link MqttClient.connect} / {@link WebSocketMqttClient.connect}. */
 export type ConnectOptions = {
-  /** Clean Start (MQTT 5.0) / Clean Session (MQTT 3.1.1). Overrides {@link ClientOptions.clean}. */
+  /**
+   * Clean Start (MQTT 5.0) / Clean Session (MQTT 3.1.1) of this call only: it overrides {@link ClientOptions.clean}, and a
+   * later connect() without `clean` uses {@link ClientOptions.clean} again. E.g. `connect({ clean: true })` discards the
+   * session once, and the next `connect()` keeps the new session when {@link ClientOptions.clean} is false.
+   */
   clean?: boolean;
-  /** MQTT 5.0 CONNECT properties. They are kept and sent again on reconnect. */
+  /**
+   * MQTT 5.0 CONNECT properties. They are kept: a later connect() without `properties` sends them again, e.g. when
+   * reconnecting with `connect()`.
+   */
   properties?: MqttProperties.ConnectProperties;
   /** Will message, published by the broker when the connection is closed without a DISCONNECT. */
   will?: {

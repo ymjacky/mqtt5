@@ -713,6 +713,47 @@ Deno.test({ name: '@connect will payload', only: false }, async (context) => {
   );
 }); // @connect will payload
 
+Deno.test({ name: '@connect options kept for later calls', only: false }, async (context) => {
+  /** Starts a broker that accepts every CONNECT, and returns it with the CONNECT packets it receives. */
+  function startBroker(): { broker: TestBroker; received: MqttPackets.ConnectPacket[] } {
+    const broker = new TestBroker();
+    broker.listen();
+    const received: MqttPackets.ConnectPacket[] = [];
+    broker.on('connect', (event) => {
+      const packet = event.detail;
+      received.push(packet);
+      broker.sendConnack(packet.clientId, false, packet.protocolVersion);
+    });
+    return { broker, received };
+  }
+
+  await context.step(
+    'clean applies to its call only: a later connect() without it uses the clean option of the client',
+    async () => {
+      const { broker, received } = startBroker();
+      try {
+        for (const protocolVersion of [Mqtt.ProtocolVersion.MqttV5, Mqtt.ProtocolVersion.MqttV3_1_1]) {
+          // E.g. connect({ clean: true }) to discard the session once, as the readme suggests to remove the stored messages.
+          const keeping = new MqttClient({ clientId: 'cid', clean: false, protocolVersion, logger });
+          await keeping.connect({ clean: true });
+          await keeping.disconnect();
+          await keeping.connect();
+          await keeping.disconnect();
+
+          const discarding = new MqttClient({ clientId: 'cid', clean: true, protocolVersion, logger });
+          await discarding.connect({ clean: false });
+          await discarding.disconnect();
+          await discarding.connect();
+          await discarding.disconnect();
+        }
+        assertEquals(received.map((packet) => packet.clean), [true, false, false, true, true, false, false, true]);
+      } finally {
+        await broker.destroy();
+      }
+    },
+  );
+}); // @connect options kept for later calls
+
 Deno.test({ name: '@connect failure leaves the client offline', only: false }, async (context) => {
   await context.step(
     'rejects with ConnectionClosedError when the broker closes the connection before CONNACK',
