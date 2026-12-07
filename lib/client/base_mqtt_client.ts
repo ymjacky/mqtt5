@@ -605,7 +605,9 @@ export abstract class BaseMqttClient {
    * arrives, and the calls after it wait too. If the connection is closed while waiting, the call rejects with `StateIsNotOnlineError`.
    * After reconnecting, the messages in flight kept in the session are resent first, also within the Receive Maximum, and the
    * calls wait for them. A QoS 1 or 2 message whose connection is closed while it is being stored in the session is in flight
-   * too: it is not sent then, and is resent after reconnecting.
+   * too: it is not sent then, and is resent after reconnecting. So is one whose PUBLISH cannot be written, e.g. because the
+   * broker has closed the connection: the call does not reject then, but keeps waiting for the flow to complete after
+   * reconnecting.
    * A QoS higher than the Maximum QoS of the broker, and `retain` when the broker does not support retained messages
    * (Retain Available is 0), are rejected with {@link QoSNotSupportedError} and {@link RetainNotSupportedError}: the broker
    * would close the connection.
@@ -631,7 +633,7 @@ export abstract class BaseMqttClient {
    * @throws {MqttPacketSerializeError} if PUBLISH cannot be encoded. Nothing is sent.
    * @throws {PacketIdsExhaustedError} QoS 1 and 2: if all the packet IDs are in use by requests that have not completed. Nothing is sent.
    * @throws {SessionLostError} QoS 1 and 2: if the broker did not keep the session when reconnecting before the flow completed.
-   * @throws {ConnectionClosedError} if PUBLISH cannot be written, e.g. because the broker has closed the connection.
+   * @throws {ConnectionClosedError} QoS 0: if PUBLISH cannot be written, e.g. because the broker has closed the connection.
    * The message may or may not have reached the broker. `cause` is the error of the transport, e.g. `Deno.errors.BrokenPipe`.
    * @example
    * ```ts
@@ -756,9 +758,22 @@ export abstract class BaseMqttClient {
 
       // No await from here until the packet is written (see encodePublishToWrite()).
       const [sending, sendingBytes] = this.encodePublishToWrite(packet, bytes);
-      await this.sendPacket(sending, sendingBytes);
       if (qos === Mqtt.QoS.AtMostOnce) {
+        await this.sendPacket(sending, sendingBytes);
         deferred.resolve({ reasonCode: Mqtt.ReasonCode.Success });
+        return;
+      }
+      try {
+        await this.sendPacket(sending, sendingBytes);
+      } catch (err) {
+        if (!(err instanceof ConnectionClosedError)) {
+          throw err;
+        }
+        // The packet could not be written, e.g. because the broker has closed the connection, which the receive side
+        // detects. It may or may not have reached the broker, and it is kept in the session: as when the connection is
+        // closed while it is stored, it is resent after reconnecting, or its flow fails with SessionLostError if the broker
+        // has not kept the session. Rejecting here would make the caller publish it again while it is still resent.
+        this.log('PUBLISH could not be written: it is kept in the session to be resent', packet, err);
       }
     } finally {
       finished();

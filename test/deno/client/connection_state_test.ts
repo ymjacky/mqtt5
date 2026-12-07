@@ -1017,6 +1017,80 @@ Deno.test({ name: '@connection state: a packet cannot be written', only: false }
     return first;
   }
 
+  // Closes the first connection; the client reconnects on the second one, whose CONNACK has `sessionPresent`.
+  async function reconnect(server: RawServer, client: MqttClient, first: RawConnection, sessionPresent: boolean): Promise<RawConnection> {
+    const closed = Promise.withResolvers<void>();
+    client.on('closed', () => closed.resolve());
+    first.close();
+    await settleWithin(closed.promise, "the 'closed' event");
+    const reconnecting = client.connect();
+    const second = await server.connection(1);
+    await waitUntil(() => second.received.length > 0, 'CONNECT on the second connection');
+    await second.send(connackBytes(sessionPresent));
+    await settleWithin(reconnecting, 'the second connect()');
+    return second;
+  }
+
+  await context.step(
+    'QoS 1: publish() does not reject, and the message kept in the session is resent after reconnecting',
+    async () => {
+      const server = new RawServer({ port: 1883 });
+      const client = new BrokenPipeClient({ clientId: 'cid', logger: logger, clean: false });
+      try {
+        const first = await connectFirst(server, client);
+
+        client.failWrites();
+        const publishing = client.publish('topicA', 'x', { qos: Mqtt.QoS.AtLeastOnce });
+        // Settled by the test that awaits it.
+        publishing.catch(() => {});
+        assertEquals(await stateOf(publishing), 'pending');
+        assertEquals(await client.publishInflightCount(), 1);
+
+        const second = await reconnect(server, client, first, true);
+        await waitUntil(() => receivedPacketTypes(second).length === 2, 'PUBLISH on the second connection');
+        assertEquals(receivedPacketTypes(first), ['connect']);
+        assertEquals(receivedPacketTypes(second), ['connect', 'publish']);
+        const publish = receivedPackets(second)[1];
+        assert(publish?.type === 'publish');
+        assertEquals(publish.topic, 'topicA');
+        assertEquals(publish.dup, true);
+
+        // The flow completes on the second connection.
+        await second.send(MqttPackets.packetToBytes({ type: 'puback', packetId: packetIdOf(publish) }, Mqtt.ProtocolVersion.MqttV5));
+        assertEquals((await settleWithin(publishing, 'publish()')).reasonCode, Mqtt.ReasonCode.Success);
+        assertEquals(await client.publishInflightCount(), 0);
+      } finally {
+        await client.disconnect({ force: true });
+        await server.close();
+      }
+    },
+  );
+
+  await context.step(
+    'QoS 2: publish() does not reject, and rejects with SessionLostError when the broker has a new session',
+    async () => {
+      const server = new RawServer({ port: 1883 });
+      const client = new BrokenPipeClient({ clientId: 'cid', logger: logger });
+      try {
+        const first = await connectFirst(server, client);
+
+        client.failWrites();
+        const publishing = client.publish('topicA', 'x', { qos: Mqtt.QoS.ExactlyOnce });
+        // Settled by the test that awaits it.
+        publishing.catch(() => {});
+        assertEquals(await stateOf(publishing), 'pending');
+
+        const second = await reconnect(server, client, first, false);
+        await assertRejects(() => settleWithin(publishing, 'publish()'), ClientErrors.SessionLostError);
+        await delay(100);
+        assertEquals(receivedPacketTypes(second), ['connect']);
+      } finally {
+        await client.disconnect({ force: true });
+        await server.close();
+      }
+    },
+  );
+
   await context.step(
     'QoS 0 publish(), subscribe(), unsubscribe() and auth() reject with ConnectionClosedError, whose cause is the error of the transport',
     async () => {
