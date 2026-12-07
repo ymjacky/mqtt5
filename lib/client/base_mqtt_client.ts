@@ -11,6 +11,7 @@ import {
   InvalidArgumentError,
   InvalidPacketBeforeConnackError,
   MalformedPacketError,
+  MqttClientError,
   PacketTooLargeError,
   SendPacketError,
   StateIsNotOfflineError,
@@ -355,6 +356,8 @@ export abstract class BaseMqttClient {
   /**
    * Encodes and sends a packet, and restarts the keep alive timer.
    * @param bytes the packet already encoded by the caller, if any.
+   * @throws {ConnectionClosedError} if the packet cannot be written, e.g. because the broker has closed the connection.
+   * Its `cause` is the error of the transport, e.g. `Deno.errors.BrokenPipe`. The packet may or may not have reached the broker.
    */
   private async sendPacket(packet: AnyPacket, bytes?: Uint8Array): Promise<void> {
     try {
@@ -373,7 +376,13 @@ export abstract class BaseMqttClient {
       if (packet.type !== 'disconnect') {
         this.startKeepAliveTimer();
       }
-      await this.write(data);
+      try {
+        await this.write(data);
+      } catch (err) {
+        // The error of the transport, e.g. Deno.errors.BrokenPipe when the broker has closed the connection: callers get
+        // a ConnectionClosedError, as when the connection is closed while they wait for a reply.
+        throw (err instanceof MqttClientError) ? err : new ConnectionClosedError({ cause: err });
+      }
     } catch (err) {
       this.log('sendPacket: ', err);
       throw err;
@@ -596,7 +605,9 @@ export abstract class BaseMqttClient {
    * arrives, and the calls after it wait too. If the connection is closed while waiting, the call rejects with `StateIsNotOnlineError`.
    * After reconnecting, the messages in flight kept in the session are resent first, also within the Receive Maximum, and the
    * calls wait for them. A QoS 1 or 2 message whose connection is closed while it is being stored in the session is in flight
-   * too: it is not sent then, and is resent after reconnecting.
+   * too: it is not sent then, and is resent after reconnecting. So is one whose PUBLISH cannot be written, e.g. because the
+   * broker has closed the connection: the call does not reject then, but keeps waiting for the flow to complete after
+   * reconnecting.
    * A QoS higher than the Maximum QoS of the broker, and `retain` when the broker does not support retained messages
    * (Retain Available is 0), are rejected with {@link QoSNotSupportedError} and {@link RetainNotSupportedError}: the broker
    * would close the connection.
@@ -622,6 +633,8 @@ export abstract class BaseMqttClient {
    * @throws {MqttPacketSerializeError} if PUBLISH cannot be encoded. Nothing is sent.
    * @throws {PacketIdsExhaustedError} QoS 1 and 2: if all the packet IDs are in use by requests that have not completed. Nothing is sent.
    * @throws {SessionLostError} QoS 1 and 2: if the broker did not keep the session when reconnecting before the flow completed.
+   * @throws {ConnectionClosedError} QoS 0: if PUBLISH cannot be written, e.g. because the broker has closed the connection.
+   * The message may or may not have reached the broker. `cause` is the error of the transport, e.g. `Deno.errors.BrokenPipe`.
    * @example
    * ```ts
    * import { Mqtt, MqttClient, MqttProperties } from '@ymjacky/mqtt5';
@@ -745,9 +758,22 @@ export abstract class BaseMqttClient {
 
       // No await from here until the packet is written (see encodePublishToWrite()).
       const [sending, sendingBytes] = this.encodePublishToWrite(packet, bytes);
-      await this.sendPacket(sending, sendingBytes);
       if (qos === Mqtt.QoS.AtMostOnce) {
+        await this.sendPacket(sending, sendingBytes);
         deferred.resolve({ reasonCode: Mqtt.ReasonCode.Success });
+        return;
+      }
+      try {
+        await this.sendPacket(sending, sendingBytes);
+      } catch (err) {
+        if (!(err instanceof ConnectionClosedError)) {
+          throw err;
+        }
+        // The packet could not be written, e.g. because the broker has closed the connection, which the receive side
+        // detects. It may or may not have reached the broker, and it is kept in the session: as when the connection is
+        // closed while it is stored, it is resent after reconnecting, or its flow fails with SessionLostError if the broker
+        // has not kept the session. Rejecting here would make the caller publish it again while it is still resent.
+        this.log('PUBLISH could not be written: it is kept in the session to be resent', packet, err);
       }
     } finally {
       finished();
@@ -852,7 +878,8 @@ export abstract class BaseMqttClient {
    * @throws {SubscriptionIdentifiersNotSupportedError} if a Subscription Identifier is set and the broker does not support them. Nothing is sent.
    * @throws {PacketTooLargeError} if SUBSCRIBE is larger than the Maximum Packet Size of the broker or than MQTT allows. Nothing is sent.
    * @throws {PacketIdsExhaustedError} if all the packet IDs are in use by requests that have not completed. Nothing is sent.
-   * @throws {ConnectionClosedError} if the connection is closed before SUBACK is received.
+   * @throws {ConnectionClosedError} if the connection is closed before SUBACK is received, including when SUBSCRIBE cannot be
+   * written. The broker may or may not have processed the request.
    * @example
    * ```ts
    * import { Mqtt, MqttClient } from '@ymjacky/mqtt5';
@@ -944,7 +971,8 @@ export abstract class BaseMqttClient {
    * @throws {InvalidPropertyError} if a property is invalid. Nothing is sent.
    * @throws {PacketTooLargeError} if UNSUBSCRIBE is larger than the Maximum Packet Size of the broker or than MQTT allows. Nothing is sent.
    * @throws {PacketIdsExhaustedError} if all the packet IDs are in use by requests that have not completed. Nothing is sent.
-   * @throws {ConnectionClosedError} if the connection is closed before UNSUBACK is received.
+   * @throws {ConnectionClosedError} if the connection is closed before UNSUBACK is received, including when UNSUBSCRIBE cannot be
+   * written. The broker may or may not have processed the request.
    * @example
    * ```ts
    * import { MqttClient } from '@ymjacky/mqtt5';
@@ -1218,6 +1246,8 @@ export abstract class BaseMqttClient {
    * @throws {InvalidPropertyError} if a property is invalid, e.g. a string with U+0000 or an `authenticationData` that is not a
    * Uint8Array. Nothing is sent.
    * @throws {SendPacketError} if the client is not connected.
+   * @throws {ConnectionClosedError} if AUTH cannot be written, e.g. because the broker has closed the connection. `cause` is the
+   * error of the transport, e.g. `Deno.errors.BrokenPipe`.
    * @throws {PacketTooLargeError} if AUTH is larger than the Maximum Packet Size of the broker even without the Reason String
    * and User Properties. Nothing is sent.
    * @throws {MqttPacketSerializeError} if `properties` has no `authenticationMethod` (its `cause` is

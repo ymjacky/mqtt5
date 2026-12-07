@@ -990,6 +990,134 @@ Deno.test({ name: '@connection state: keep alive, PINGREQ cannot be written', on
   );
 }); // @connection state: keep alive, PINGREQ cannot be written
 
+Deno.test({ name: '@connection state: a packet cannot be written', only: false }, async (context) => {
+  // A client whose writes fail after failWrites(), as when the broker has closed the connection and the client has not
+  // noticed it yet. The writes on the next connection work again.
+  class BrokenPipeClient extends MqttClient {
+    private writesFail = false;
+    failWrites() {
+      this.writesFail = true;
+    }
+    protected override async open(signal: AbortSignal): Promise<void> {
+      await super.open(signal);
+      this.writesFail = false;
+    }
+    protected override write(bytes: Uint8Array): Promise<void> {
+      return this.writesFail ? Promise.reject(new Deno.errors.BrokenPipe('broken pipe')) : super.write(bytes);
+    }
+  }
+
+  // Connects on the first connection of the server, which accepts it.
+  async function connectFirst(server: RawServer, client: MqttClient): Promise<RawConnection> {
+    const connecting = client.connect();
+    const first = await server.connection(0);
+    await waitUntil(() => first.received.length > 0, 'CONNECT on the first connection');
+    await first.send(connackBytes());
+    await settleWithin(connecting, 'the first connect()');
+    return first;
+  }
+
+  // Closes the first connection; the client reconnects on the second one, whose CONNACK has `sessionPresent`.
+  async function reconnect(server: RawServer, client: MqttClient, first: RawConnection, sessionPresent: boolean): Promise<RawConnection> {
+    const closed = Promise.withResolvers<void>();
+    client.on('closed', () => closed.resolve());
+    first.close();
+    await settleWithin(closed.promise, "the 'closed' event");
+    const reconnecting = client.connect();
+    const second = await server.connection(1);
+    await waitUntil(() => second.received.length > 0, 'CONNECT on the second connection');
+    await second.send(connackBytes(sessionPresent));
+    await settleWithin(reconnecting, 'the second connect()');
+    return second;
+  }
+
+  await context.step(
+    'QoS 1: publish() does not reject, and the message kept in the session is resent after reconnecting',
+    async () => {
+      const server = new RawServer({ port: 1883 });
+      const client = new BrokenPipeClient({ clientId: 'cid', logger: logger, clean: false });
+      try {
+        const first = await connectFirst(server, client);
+
+        client.failWrites();
+        const publishing = client.publish('topicA', 'x', { qos: Mqtt.QoS.AtLeastOnce });
+        // Settled by the test that awaits it.
+        publishing.catch(() => {});
+        assertEquals(await stateOf(publishing), 'pending');
+        assertEquals(await client.publishInflightCount(), 1);
+
+        const second = await reconnect(server, client, first, true);
+        await waitUntil(() => receivedPacketTypes(second).length === 2, 'PUBLISH on the second connection');
+        assertEquals(receivedPacketTypes(first), ['connect']);
+        assertEquals(receivedPacketTypes(second), ['connect', 'publish']);
+        const publish = receivedPackets(second)[1];
+        assert(publish?.type === 'publish');
+        assertEquals(publish.topic, 'topicA');
+        assertEquals(publish.dup, true);
+
+        // The flow completes on the second connection.
+        await second.send(MqttPackets.packetToBytes({ type: 'puback', packetId: packetIdOf(publish) }, Mqtt.ProtocolVersion.MqttV5));
+        assertEquals((await settleWithin(publishing, 'publish()')).reasonCode, Mqtt.ReasonCode.Success);
+        assertEquals(await client.publishInflightCount(), 0);
+      } finally {
+        await client.disconnect({ force: true });
+        await server.close();
+      }
+    },
+  );
+
+  await context.step(
+    'QoS 2: publish() does not reject, and rejects with SessionLostError when the broker has a new session',
+    async () => {
+      const server = new RawServer({ port: 1883 });
+      const client = new BrokenPipeClient({ clientId: 'cid', logger: logger });
+      try {
+        const first = await connectFirst(server, client);
+
+        client.failWrites();
+        const publishing = client.publish('topicA', 'x', { qos: Mqtt.QoS.ExactlyOnce });
+        // Settled by the test that awaits it.
+        publishing.catch(() => {});
+        assertEquals(await stateOf(publishing), 'pending');
+
+        const second = await reconnect(server, client, first, false);
+        await assertRejects(() => settleWithin(publishing, 'publish()'), ClientErrors.SessionLostError);
+        await delay(100);
+        assertEquals(receivedPacketTypes(second), ['connect']);
+      } finally {
+        await client.disconnect({ force: true });
+        await server.close();
+      }
+    },
+  );
+
+  await context.step(
+    'QoS 0 publish(), subscribe(), unsubscribe() and auth() reject with ConnectionClosedError, whose cause is the error of the transport',
+    async () => {
+      const server = new RawServer({ port: 1883 });
+      const client = new BrokenPipeClient({ clientId: 'cid', logger: logger });
+      try {
+        await connectFirst(server, client);
+
+        client.failWrites();
+        const calls: [string, () => Promise<unknown>][] = [
+          ['publish()', () => client.publish('topicA', 'x', { qos: Mqtt.QoS.AtMostOnce })],
+          ['subscribe()', () => client.subscribe('topicA')],
+          ['unsubscribe()', () => client.unsubscribe('topicA')],
+          ['auth()', () => client.auth(Mqtt.ReasonCode.ReAuthenticate, { authenticationMethod: 'method' })],
+        ];
+        for (const [label, call] of calls) {
+          const err = await assertRejects(() => settleWithin(call(), label), ClientErrors.ConnectionClosedError);
+          assert(err.cause instanceof Deno.errors.BrokenPipe, `the cause of the rejection of ${label}`);
+        }
+      } finally {
+        await client.disconnect({ force: true });
+        await server.close();
+      }
+    },
+  );
+}); // @connection state: a packet cannot be written
+
 Deno.test({ name: '@connection state: topic aliases of the broker', only: false }, async (context) => {
   await context.step(
     'a topic alias registered on a previous connection is not used on the next connection',

@@ -21,6 +21,9 @@ export * from '../id_provider/error.ts';
  * The connection was closed. Rejected by `connect()` when the connection is closed before CONNACK is received
  * (`WebSocketMqttClient` also when the connection cannot be opened), and by `subscribe()` and `unsubscribe()` when it is
  * closed before SUBACK / UNSUBACK is received; the broker may or may not have processed the request.
+ * Also rejected by `publish()` with QoS 0 and by `auth()` when the packet cannot be written, e.g. because the broker has
+ * closed the connection; the packet may or may not have reached the broker. Then `cause` is the error of the transport,
+ * e.g. `Deno.errors.BrokenPipe`.
  */
 export class ConnectionClosedError extends MqttClientError {
   /** The name of the error class. */
