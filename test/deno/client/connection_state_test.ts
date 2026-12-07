@@ -990,6 +990,60 @@ Deno.test({ name: '@connection state: keep alive, PINGREQ cannot be written', on
   );
 }); // @connection state: keep alive, PINGREQ cannot be written
 
+Deno.test({ name: '@connection state: a packet cannot be written', only: false }, async (context) => {
+  // A client whose writes fail after failWrites(), as when the broker has closed the connection and the client has not
+  // noticed it yet. The writes on the next connection work again.
+  class BrokenPipeClient extends MqttClient {
+    private writesFail = false;
+    failWrites() {
+      this.writesFail = true;
+    }
+    protected override async open(signal: AbortSignal): Promise<void> {
+      await super.open(signal);
+      this.writesFail = false;
+    }
+    protected override write(bytes: Uint8Array): Promise<void> {
+      return this.writesFail ? Promise.reject(new Deno.errors.BrokenPipe('broken pipe')) : super.write(bytes);
+    }
+  }
+
+  // Connects on the first connection of the server, which accepts it.
+  async function connectFirst(server: RawServer, client: MqttClient): Promise<RawConnection> {
+    const connecting = client.connect();
+    const first = await server.connection(0);
+    await waitUntil(() => first.received.length > 0, 'CONNECT on the first connection');
+    await first.send(connackBytes());
+    await settleWithin(connecting, 'the first connect()');
+    return first;
+  }
+
+  await context.step(
+    'QoS 0 publish(), subscribe(), unsubscribe() and auth() reject with ConnectionClosedError, whose cause is the error of the transport',
+    async () => {
+      const server = new RawServer({ port: 1883 });
+      const client = new BrokenPipeClient({ clientId: 'cid', logger: logger });
+      try {
+        await connectFirst(server, client);
+
+        client.failWrites();
+        const calls: [string, () => Promise<unknown>][] = [
+          ['publish()', () => client.publish('topicA', 'x', { qos: Mqtt.QoS.AtMostOnce })],
+          ['subscribe()', () => client.subscribe('topicA')],
+          ['unsubscribe()', () => client.unsubscribe('topicA')],
+          ['auth()', () => client.auth(Mqtt.ReasonCode.ReAuthenticate, { authenticationMethod: 'method' })],
+        ];
+        for (const [label, call] of calls) {
+          const err = await assertRejects(() => settleWithin(call(), label), ClientErrors.ConnectionClosedError);
+          assert(err.cause instanceof Deno.errors.BrokenPipe, `the cause of the rejection of ${label}`);
+        }
+      } finally {
+        await client.disconnect({ force: true });
+        await server.close();
+      }
+    },
+  );
+}); // @connection state: a packet cannot be written
+
 Deno.test({ name: '@connection state: topic aliases of the broker', only: false }, async (context) => {
   await context.step(
     'a topic alias registered on a previous connection is not used on the next connection',
